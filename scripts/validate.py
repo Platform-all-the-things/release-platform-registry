@@ -34,6 +34,16 @@ def validate(root):
         if not os.path.isfile(f"{sd}/{d}/{sp.get('prompt', '')}"): errs.append(f"{where}: prompt file missing")
         for t in sp.get("tools", []):
             if t not in tools: errs.append(f"{where}: tool {t} is not in tools.yaml")
+        seen = set()
+        ctx = sp.get("context", [])
+        if len(ctx) > sp.get("guardrails", {}).get("maxToolCalls", 0): errs.append(f"{where}: context has more steps than guardrails.maxToolCalls")
+        for c in ctx:
+            if c.get("tool") not in sp.get("tools", []): errs.append(f"{where}: context tool {c.get('tool')} is not granted")
+            if c.get("id") in seen: errs.append(f"{where}: context id {c.get('id')} is repeated")
+            for v in (c.get("args") or {}).values():
+                m2 = re.match(r"^\$([a-zA-Z]+)(?:\.([a-zA-Z]+))?$", str(v))
+                if not m2 or (m2.group(1) != "holdId" and m2.group(1) not in seen): errs.append(f"{where}: context arg {v} refers to nothing available yet")
+            seen.add(c.get("id"))
         if set(sp.get("output", {}).get("recommendation", [])) != RECS: errs.append(f"{where}: output.recommendation must be {sorted(RECS)}")
         if sp.get("guardrails", {}).get("humanApprovalRequired") is not True: errs.append(f"{where}: humanApprovalRequired must be true")
         if re.search(r"(gpt|claude|gemini|llama)", str(sp.get("model", {}).get("route", "")), re.I): errs.append(f"{where}: model.route must be a route name, not a vendor model id")

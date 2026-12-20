@@ -28,6 +28,18 @@ class T(unittest.TestCase):
         d = self.copy(); self.edit(d, "skills/credit/skill.yaml", "    - list_customer_invoices\n", "")
         self.assertTrue(any("not granted" in e for e in validate.validate(d)))
 
+    def test_context_tool_must_be_granted(self):
+        d = self.copy(); self.edit(d, "skills/pricing/skill.yaml", "    - get_order\n    - add_hold_note\n", "    - add_hold_note\n")
+        self.assertTrue(any("context tool get_order is not granted" in e for e in validate.validate(d)))
+
+    def test_context_reference_must_exist(self):
+        d = self.copy(); self.edit(d, "skills/credit/skill.yaml", '"$hold.customerId"', '"$nothing.customerId"')
+        self.assertTrue(any("refers to nothing" in e for e in validate.validate(d)))
+
+    def test_context_cannot_exceed_tool_call_budget(self):
+        d = self.copy(); self.edit(d, "skills/pricing/skill.yaml", "maxToolCalls: 5", "maxToolCalls: 1")
+        self.assertTrue(any("maxToolCalls" in e for e in validate.validate(d)))
+
     def test_human_approval_cannot_be_disabled(self):
         d = self.copy(); self.edit(d, "skills/credit/skill.yaml", "humanApprovalRequired: true", "humanApprovalRequired: false")
         self.assertTrue(any("humanApprovalRequired" in e for e in validate.validate(d)))

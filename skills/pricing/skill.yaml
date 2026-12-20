@@ -12,6 +12,12 @@ spec:
     - get_hold
     - get_order
     - add_hold_note
+  # Facts the backend reads before asking the model, in order. `$holdId` is the hold under review and
+  # `$<id>.<field>` reads a field of an earlier result. Every tool here must be in `tools`; the backend
+  # enforces both the grant and guardrails.maxToolCalls.
+  context:
+    - { id: hold, tool: get_hold, args: { holdId: "$holdId" } }
+    - { id: order, tool: get_order, args: { orderId: "$hold.orderId" } }
   model:
     route: default
     temperature: 0
