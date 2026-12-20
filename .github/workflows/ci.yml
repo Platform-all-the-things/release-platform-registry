@@ -61,7 +61,12 @@ jobs:
       - name: Gate refuses a wrong expectation
         run: |
           cp -r . /tmp/mutated
-          sed -i '0,/expect: release/s//expect: keep_hold/' /tmp/mutated/skills/credit/examples.yaml
+          python3 - <<'PY'
+          p = "/tmp/mutated/skills/credit/examples.yaml"
+          t = open(p).read()
+          assert "expect: release" in t
+          open(p, "w").write(t.replace("expect: release", "expect: keep_hold", 1))
+          PY
           if python3 scripts/run_evals.py http://127.0.0.1:8083 /tmp/mutated; then echo "gate accepted a wrong expectation"; exit 1; fi
       - name: Gate refuses a caller with no role (field filter fails closed)
         run: |
