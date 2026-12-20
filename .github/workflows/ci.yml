@@ -25,6 +25,56 @@ jobs:
           python3 scripts/validate.py .
           python3 -m unittest discover -s tests
 
+  evals:
+    # Golden-set gate: the real backend, tool server and mock ERP run side by side (stub agent, no model, no secrets).
+    runs-on: ubuntu-latest
+    container: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-erp-mock
+          path: erp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-mcp
+          path: mcp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-backend
+          path: backend
+          persist-credentials: false
+      - name: Tools
+        run: apk add --no-cache python3 py3-yaml curl
+      - name: Start the stack
+        run: |
+          (cd erp && PORT=8081 node src/server.mjs >/tmp/erp.log 2>&1 &)
+          (cd mcp && PORT=8082 ERP_URL=http://127.0.0.1:8081 node src/server.mjs >/tmp/mcp.log 2>&1 &)
+          (cd backend && PORT=8083 ERP_URL=http://127.0.0.1:8081 MCP_URL=http://127.0.0.1:8082 STAGES=credit,pricing node src/server.mjs >/tmp/backend.log 2>&1 &)
+          for p in 8081 8082 8083; do for _ in $(seq 1 20); do curl -fsS "http://127.0.0.1:$p/healthz" >/dev/null && break; sleep 1; done; done
+      - name: Golden set passes
+        run: python3 scripts/run_evals.py http://127.0.0.1:8083 .
+      - name: Gate refuses a wrong expectation
+        run: |
+          cp -r . /tmp/mutated
+          python3 - <<'PY'
+          p = "/tmp/mutated/skills/credit/examples.yaml"
+          t = open(p).read()
+          assert "expect: release" in t
+          open(p, "w").write(t.replace("expect: release", "expect: keep_hold", 1))
+          PY
+          if python3 scripts/run_evals.py http://127.0.0.1:8083 /tmp/mutated; then echo "gate accepted a wrong expectation"; exit 1; fi
+      - name: Gate refuses a caller with no role (field filter fails closed)
+        run: |
+          if python3 scripts/run_evals.py http://127.0.0.1:8083 . --groups ""; then echo "gate passed without a role"; exit 1; fi
+      - name: Diagnostics on failure
+        if: failure()
+        run: tail -n 40 /tmp/erp.log /tmp/mcp.log /tmp/backend.log || true
+
   forbidden-terms:
     runs-on: ubuntu-latest
     steps:
