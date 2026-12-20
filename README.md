@@ -12,7 +12,7 @@ the stable interface, whatever registry software sits behind it). Owned by `plat
 | `tools.yaml` | Catalogue of MCP tools a skill may be granted (mirrors `release-hold-desk-mcp`) |
 | `scripts/validate.py` | The checks CI runs |
 
-Only the **credit** stage is live. Pricing, inventory, compliance and shipping are listed and disabled;
+The **credit** and **pricing** stages are live. Inventory, compliance and shipping are listed and disabled;
 adding one means adding `skills/<stage>/` and flipping `enabled`.
 
 ## Rules the validator enforces

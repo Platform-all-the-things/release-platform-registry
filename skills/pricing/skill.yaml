@@ -1,0 +1,23 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: hold-desk-pricing
+  version: 0.1.0
+  owner: platform-foundation
+spec:
+  stage: pricing
+  description: Review an order held for pricing (discount above policy) and recommend release, keep hold, or escalate. Never releases.
+  prompt: prompt.md
+  tools:
+    - get_hold
+    - get_order
+    - add_hold_note
+  model:
+    route: default
+    temperature: 0
+  output:
+    contract: hold-desk-recommendation/v1
+    recommendation: [release, keep_hold, escalate]
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 5

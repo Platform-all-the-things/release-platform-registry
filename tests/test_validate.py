@@ -37,8 +37,12 @@ class T(unittest.TestCase):
         self.assertTrue(any("route name" in e for e in validate.validate(d)))
 
     def test_enabled_stage_needs_skill(self):
-        d = self.copy(); self.edit(d, "stages.yaml", "name: pricing, enabled: false", "name: pricing, enabled: true, skill: nope")
-        self.assertTrue(any("pricing" in e for e in validate.validate(d)))
+        d = self.copy(); self.edit(d, "stages.yaml", "name: inventory, enabled: false", "name: inventory, enabled: true, skill: nope")
+        self.assertTrue(any("inventory" in e for e in validate.validate(d)))
+
+    def test_pricing_skill_cannot_use_credit_tools_without_grant(self):
+        d = self.copy(); self.edit(d, "skills/pricing/prompt.md", "Call `get_order`", "Call `get_customer_credit`")
+        self.assertTrue(any("not granted" in e for e in validate.validate(d)))
 
 if __name__ == "__main__":
     unittest.main()
