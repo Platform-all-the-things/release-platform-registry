@@ -1,0 +1,7 @@
+# Order-to-cash hold stages. Adding a stage means adding skills/<stage>/ and flipping enabled.
+stages:
+  - { name: credit, enabled: true, skill: hold-desk-credit }
+  - { name: pricing, enabled: false }
+  - { name: inventory, enabled: false }
+  - { name: compliance, enabled: false }
+  - { name: shipping, enabled: false }

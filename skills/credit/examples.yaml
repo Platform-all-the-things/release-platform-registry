@@ -1,0 +1,8 @@
+# Golden cases against the mock ERP seed data. The backend's stub agent and any real agent
+# must give the same recommendation for these holds.
+cases:
+  - { hold: H-2001, expect: release }
+  - { hold: H-2002, expect: keep_hold }
+  - { hold: H-2003, expect: release }
+  - { hold: H-2004, expect: keep_hold }
+  - { hold: H-2005, expect: release }

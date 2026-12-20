@@ -1,0 +1,9 @@
+# Catalogue of MCP tools a skill may be granted. Mirrors release-hold-desk-mcp.
+# `writes: true` marks tools that change ERP state; none may release a hold.
+tools:
+  - { name: list_open_holds, writes: false }
+  - { name: get_hold, writes: false }
+  - { name: get_customer_credit, writes: false }
+  - { name: list_customer_invoices, writes: false }
+  - { name: get_order, writes: false }
+  - { name: add_hold_note, writes: true }

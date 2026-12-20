@@ -1,0 +1,27 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: hold-desk-credit
+  version: 0.1.0
+  owner: platform-foundation
+spec:
+  stage: credit
+  description: Review an order held for credit and recommend release, keep hold, or escalate. Never releases.
+  prompt: prompt.md
+  # ToolGrant: the only MCP tools this skill may call. Anything else is denied at the gateway.
+  tools:
+    - list_open_holds
+    - get_hold
+    - get_customer_credit
+    - list_customer_invoices
+    - get_order
+    - add_hold_note
+  model:
+    route: default          # ModelRoute name resolved by LiteLLM; no vendor model ids in skills
+    temperature: 0
+  output:
+    contract: hold-desk-recommendation/v1
+    recommendation: [release, keep_hold, escalate]
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 8
