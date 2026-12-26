@@ -7,7 +7,7 @@ import argparse, json, os, sys, urllib.request, urllib.error
 import yaml
 
 def recommend(base, hold, groups):
-    req = urllib.request.Request(f"{base}/api/holds/{hold}/recommend", method="POST", headers={"x-forwarded-groups": groups})
+    req = urllib.request.Request(f"{base}/api/holds/{hold}/recommend?refresh=true", method="POST", headers={"x-forwarded-groups": groups})
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- eval runner; the URL is the backend address given on the command line by the operator or CI, never request input
         with urllib.request.urlopen(req, timeout=120) as r:
