@@ -1,0 +1,28 @@
+{
+  "agent": "collections-helper",
+  "dashboard": "dashboards/agent-collections-helper.json",
+  "description": "Reads a customer's overdue invoices and recommends whether to send a reminder, escalate, or wait. Never sends anything; a person decides.",
+  "owner": {
+    "contact": "@ar-triage-owners",
+    "team": "receivables-ops"
+  },
+  "scaffoldArgs": {
+    "agent": "collections-helper",
+    "description": "Reads a customer's overdue invoices and recommends whether to send a reminder, escalate, or wait. Never sends anything; a person decides.",
+    "owner": {
+      "contact": "@ar-triage-owners",
+      "team": "receivables-ops"
+    },
+    "stage": "credit",
+    "template": "read-only",
+    "tools": [
+      "get_hold",
+      "get_customer_credit",
+      "list_customer_invoices"
+    ]
+  },
+  "schemaVersion": 1,
+  "stage": "credit",
+  "startedAt": "2026-12-26T23:33:05Z",
+  "template": "read-only"
+}

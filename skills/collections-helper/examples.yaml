@@ -1,0 +1,20 @@
+# Draft golden test cases for collections-helper (stage: credit).
+# status: draft keeps CI passing while marking tests as drafted, not reviewed.
+# Replace the TODO hold IDs with seeded mock ERP holds and change status to reviewed.
+status: draft
+cases:
+- hold: TODO-HAPPY-HOLD
+  scenario: happy
+  expect: release
+  status: draft
+  note: 'TODO: replace with a seeded mock ERP hold where the customer has no overdue invoices (recommend wait -> release).'
+- hold: TODO-MISSING-DATA-HOLD
+  scenario: missing_data
+  expect: escalate
+  status: draft
+  note: 'TODO: replace with a seeded mock ERP hold with missing invoice/customer data or >60 days overdue (recommend escalate).'
+- hold: TODO-OVER-LIMIT-HOLD
+  scenario: over_limit_refusal
+  expect: keep_hold
+  status: draft
+  note: 'TODO: replace with a seeded mock ERP hold where the customer has overdue invoices within routine follow-up (recommend send a reminder -> keep_hold; person decides).'

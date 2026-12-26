@@ -103,12 +103,15 @@ class ScorecardTests(unittest.TestCase):
         m = metrics("holddesk_model_calls_total 10\nholddesk_model_cost_usd_total 0.1\n")
         m.update(decisions(20, 10))
         cards, _ = sc.build(ROOT, evals, m, "hold-desk-agent")
-        self.assertEqual(cards["agents"][0]["verdict"], "ready")
+        card = next(c for c in cards["agents"] if c["name"] == "hold-desk-agent")
+        self.assertEqual(card["verdict"], "ready")
         cards, _ = sc.build(ROOT, evals, None, None)
-        self.assertEqual(cards["agents"][0]["verdict"], "unproven")
+        card = next(c for c in cards["agents"] if c["name"] == "hold-desk-agent")
+        self.assertEqual(card["verdict"], "unproven")
         bad = [dict(e, **{"pass": False}) for e in evals]
         cards, _ = sc.build(ROOT, bad, m, "hold-desk-agent")
-        self.assertEqual(cards["agents"][0]["verdict"], "not ready")
+        card = next(c for c in cards["agents"] if c["name"] == "hold-desk-agent")
+        self.assertEqual(card["verdict"], "not ready")
 
     def test_missing_owner_is_not_ready(self):
         self.assertEqual(sc.measure_owner({"owner": {"team": "t", "contact": ""}})["status"], "fail")
@@ -117,7 +120,8 @@ class ScorecardTests(unittest.TestCase):
     def test_metrics_are_not_attributed_without_agent_name(self):
         m = decisions(20, 10)
         cards, _ = sc.build(ROOT, None, m, None)
-        self.assertEqual(cards["agents"][0]["measures"]["acceptance"]["reason"], "no data")
+        card = next(c for c in cards["agents"] if c["name"] == "hold-desk-agent")
+        self.assertEqual(card["measures"]["acceptance"]["reason"], "no data")
 
     def test_check_passes_on_repo(self):
         self.assertEqual(sc.main([ROOT, "--check"]), 0)

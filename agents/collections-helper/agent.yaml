@@ -1,0 +1,24 @@
+# Agent-as-code declaration for collections-helper.
+# Scaffolded by scripts/new-agent.py. Human approval is required; never releases a hold.
+kind: Agent
+name: collections-helper
+version: 0.1.0
+owner:
+  team: receivables-ops
+  contact: '@ar-triage-owners'
+description: Reads a customer's overdue invoices and recommends whether to send a reminder, escalate, or wait. Never sends anything; a person decides.
+stage: credit
+enabled: true
+modelRoute: kimi-k2.6
+skills:
+- name: collections-helper
+  version: 0.x
+toolGrants:
+- get_hold
+- get_customer_credit
+- list_customer_invoices
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 8
+  writeTools: []
+handoffTo: []

@@ -1,0 +1,40 @@
+# Skill declaration scaffolded by scripts/new-agent.py.
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: collections-helper
+  version: 0.1.0
+  owner: receivables-ops
+spec:
+  stage: credit
+  description: Reads a customer's overdue invoices and recommends whether to send a reminder, escalate, or wait. Never sends anything; a person decides.
+  prompt: prompt.md
+  tools:
+  - get_hold
+  - get_customer_credit
+  - list_customer_invoices
+  context:
+  - id: hold
+    tool: get_hold
+    args:
+      holdId: $holdId
+  - id: customer
+    tool: get_customer_credit
+    args:
+      customerId: $hold.customerId
+  - id: invoices
+    tool: list_customer_invoices
+    args:
+      customerId: $hold.customerId
+  model:
+    route: kimi-k2.6
+    temperature: 0
+  output:
+    contract: hold-desk-recommendation/v1
+    recommendation:
+    - release
+    - keep_hold
+    - escalate
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 8
