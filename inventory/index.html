@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform-all-the-things Agent Inventory</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --surface: #ffffff;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #59636e;
+    --accent: #0969da;
+    --ok-bg: #dafbe1;
+    --ok-fg: #116329;
+    --warn-bg: #fff8c5;
+    --warn-fg: #7d4e00;
+    --off-bg: #eff1f3;
+    --off-fg: #59636e;
+    --write-bg: #ffebe9;
+    --write-fg: #a40e26;
+    --write-border: #ff8182;
+    --read-bg: #ddf4ff;
+    --read-fg: #0550ae;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 1.6rem;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .kpi .label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .kpi .value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin: 4px 0 2px;
+  }
+  .kpi .detail {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  section h2 {
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 1.05rem;
+    border-bottom: 1px solid var(--border);
+    background: #fcfdff;
+  }
+  .section-note {
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 0.86rem;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: #f9fafb;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 12px;
+    border-bottom: 1px solid #eaeef2;
+  }
+  th {
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    background: #f6f8fa;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge-off { background: var(--off-bg); color: var(--off-fg); }
+  .badge-write { background: var(--write-bg); color: var(--write-fg); }
+  .badge-read { background: var(--read-bg); color: var(--read-fg); }
+  .chip {
+    display: inline-block;
+    margin: 1px 2px 1px 0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #eff1f3;
+    border: 1px solid #d8dee4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+  .chip-write {
+    background: var(--write-bg);
+    color: var(--write-fg);
+    border-color: var(--write-border);
+    font-weight: 600;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 0.8rem; }
+  .desc { margin-top: 4px; max-width: 280px; color: var(--muted); }
+  footer {
+    margin-top: 24px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Agent Inventory</h1>
+    <p>Generated from <code>release-platform-registry</code> (agents, skills, tools, grants, owners, status, and ERP write access). Anything running without an <code>agents/&lt;name&gt;/agent.yaml</code> file is outside the inventory.</p>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="label">Agents</div>
+      <div class="value">1</div>
+      <div class="detail">1 active &middot; 0 degraded &middot; 0 disabled</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Skills</div>
+      <div class="value">2</div>
+      <div class="detail">2 enabled &middot; 0 disabled</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Tools</div>
+      <div class="value">6</div>
+      <div class="detail">5 read-only &middot; 1 write</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Agents With ERP Write Access</div>
+      <div class="value">1</div>
+      <div class="detail">Note-only writes; no hold-release tool exists</div>
+    </div>
+  </div>
+
+  <section id="erp-writers">
+    <h2>Who Can Write to ERP</h2>
+    <p class="section-note">Only tools marked <code>writes: true</code> in <code>tools.yaml</code> can mutate ERP state. Every agent must keep <code>humanDecides: true</code>; no hold-release tool is allowed in the catalogue.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Write Tool</th>
+            <th>Agent</th>
+            <th>Owner</th>
+            <th>Status</th>
+            <th>Skills Granting Tool</th>
+            <th>Guardrails</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="chip chip-write">add_hold_note (write)</span></td><td><strong>hold-desk-agent</strong> <span class="muted">v0.1.0</span></td><td>platform-foundation<br><span class="muted">@Platform-all-the-things/platform-foundation</span></td><td><span class="badge badge-ok">active</span></td><td><span class="chip">hold-desk-credit</span> <span class="chip">hold-desk-pricing</span></td><td>humanDecides=true, maxCalls=8</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="agents">
+    <h2>Agents</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th>Stage(s)</th>
+            <th>Model Route</th>
+            <th>Skills</th>
+            <th>Tool Grants</th>
+            <th>Guardrails</th>
+            <th>Handoff To</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>hold-desk-agent</strong><div class="muted small">v0.1.0</div><div class="small desc">Recommends release, keep_hold or escalate for a held order. A person decides.</div></td><td><span class="badge badge-ok">active</span></td><td>platform-foundation<div class="muted small">@Platform-all-the-things/platform-foundation</div></td><td>credit, pricing</td><td><span class="mono">default</span></td><td><span class="mono">hold-desk-credit</span> <span class="muted small">(0.x &rarr; 0.1.0)</span><br><span class="mono">hold-desk-pricing</span> <span class="muted small">(0.x &rarr; 0.1.0)</span></td><td><span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">get_order</span> <span class="chip">list_customer_invoices</span> <span class="chip chip-write">add_hold_note (write)</span></td><td class="small">humanDecides: <strong>true</strong><br>maxToolCallsPerRun: <strong>8</strong><br>writeTools: <span class="chip chip-write">add_hold_note (write)</span></td><td><span class="muted">none</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="skills">
+    <h2>Skills</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Skill</th>
+            <th>Stage</th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th>Model Route</th>
+            <th>Tool Grants</th>
+            <th>Context Steps</th>
+            <th>Max Calls</th>
+            <th>Human Approval</th>
+            <th>Golden Cases</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>hold-desk-credit</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for credit and recommend release, keep hold, or escalate. Never releases.</div></td><td>credit</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">list_open_holds</span> <span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">list_customer_invoices</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>3</td><td>8</td><td>true</td><td>5</td></tr><tr><td><strong>hold-desk-pricing</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for pricing (discount above policy) and recommend release, keep hold, or escalate. Never releases.</div></td><td>pricing</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">get_hold</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>2</td><td>5</td><td>true</td><td>3</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tools">
+    <h2>Tools &amp; Grants</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Access</th>
+            <th>Granted To Skills</th>
+            <th>Granted To Agents</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="mono"><strong>add_hold_note</strong></span></td><td><span class="badge badge-write">WRITE</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_customer_credit</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_hold</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_order</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_customer_invoices</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_open_holds</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td><span class="muted">none</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="stages">
+    <h2>Stages</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>Status</th>
+            <th>Skill</th>
+            <th>Dependent Agents</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>credit</strong></td><td><span class="badge badge-ok">enabled</span></td><td><span class="mono">hold-desk-credit</span></td><td>hold-desk-agent</td></tr><tr><td><strong>pricing</strong></td><td><span class="badge badge-ok">enabled</span></td><td><span class="mono">hold-desk-pricing</span></td><td>hold-desk-agent</td></tr><tr><td><strong>inventory</strong></td><td><span class="badge badge-off">disabled</span></td><td><span class="mono">-</span></td><td><span class="muted">none</span></td></tr><tr><td><strong>compliance</strong></td><td><span class="badge badge-off">disabled</span></td><td><span class="mono">-</span></td><td><span class="muted">none</span></td></tr><tr><td><strong>shipping</strong></td><td><span class="badge badge-off">disabled</span></td><td><span class="mono">-</span></td><td><span class="muted">none</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Source of truth: <code>release-platform-registry</code> (agent as code). Regenerate with <code>python3 scripts/gen-inventory-page.py .</code>.
+  </footer>
+</div>
+</body>
+</html>

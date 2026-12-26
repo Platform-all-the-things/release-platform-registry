@@ -1,0 +1,27 @@
+# Agent-as-code declaration for the deployed Hold Desk kagent agent.
+# Values derived from release-hold-desk-deploy/agents/hold-desk-agent.yaml,
+# overlays/kagent.yaml, charts/litellm/values.yaml, and skills/{credit,pricing}/skill.yaml.
+kind: Agent
+name: hold-desk-agent
+version: 0.1.0
+owner:
+  team: platform-foundation
+  contact: "@Platform-all-the-things/platform-foundation"
+description: Recommends release, keep_hold or escalate for a held order. A person decides.
+enabled: true
+modelRoute: default
+skills:
+  - { name: hold-desk-credit, version: "0.x" }
+  - { name: hold-desk-pricing, version: "0.x" }
+toolGrants:
+  - get_hold
+  - get_customer_credit
+  - get_order
+  - list_customer_invoices
+  - add_hold_note
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 8
+  writeTools:
+    - add_hold_note
+handoffTo: []
