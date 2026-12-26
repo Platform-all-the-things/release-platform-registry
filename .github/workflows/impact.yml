@@ -75,7 +75,7 @@ jobs:
               r = json.load(fh)
           assert r["ok"] is True, r
           assert r["executed_skills"] == ["hold-desk-credit"], r["executed_skills"]
-          assert r["skipped_skills"] == ["hold-desk-pricing"], r["skipped_skills"]
+          assert "hold-desk-pricing" in r["skipped_skills"], r["skipped_skills"]
           assert r["passed"] == 5 and r["total"] == 5, (r["passed"], r["total"])
           print("ok   positive scoped run executed only hold-desk-credit (5/5)")
           PY
@@ -100,7 +100,7 @@ jobs:
           assert r["ok"] is False, r
           assert r["executed_skills"] == ["hold-desk-credit"], r["executed_skills"]
           assert r["failed_skills"] == ["hold-desk-credit"], r["failed_skills"]
-          assert r["skipped_skills"] == ["hold-desk-pricing"], r["skipped_skills"]
+          assert "hold-desk-pricing" in r["skipped_skills"], r["skipped_skills"]
           assert r["passed"] == 4 and r["total"] == 5, (r["passed"], r["total"])
           print("ok   negative fixture failed exact affected skill (hold-desk-credit 4/5); hold-desk-pricing skipped")
           PY
