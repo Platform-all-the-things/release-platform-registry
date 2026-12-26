@@ -180,13 +180,13 @@
   <div class="kpis">
     <div class="kpi">
       <div class="label">Agents</div>
-      <div class="value">1</div>
-      <div class="detail">1 active &middot; 0 degraded &middot; 0 disabled</div>
+      <div class="value">2</div>
+      <div class="detail">2 active &middot; 0 degraded &middot; 0 disabled</div>
     </div>
     <div class="kpi">
       <div class="label">Skills</div>
-      <div class="value">2</div>
-      <div class="detail">2 enabled &middot; 0 disabled</div>
+      <div class="value">3</div>
+      <div class="detail">3 enabled &middot; 0 disabled</div>
     </div>
     <div class="kpi">
       <div class="label">Tools</div>
@@ -195,7 +195,7 @@
     </div>
     <div class="kpi">
       <div class="label">Agents With ERP Write Access</div>
-      <div class="value">1</div>
+      <div class="value">2</div>
       <div class="detail">Note-only writes; no hold-release tool exists</div>
     </div>
   </div>
@@ -216,7 +216,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td><span class="chip chip-write">add_hold_note (write)</span></td><td><strong>hold-desk-agent</strong> <span class="muted">v0.1.0</span></td><td>platform-foundation<br><span class="muted">@Platform-all-the-things/platform-foundation</span></td><td><span class="badge badge-ok">active</span></td><td><span class="chip">hold-desk-credit</span> <span class="chip">hold-desk-pricing</span></td><td>humanDecides=true, maxCalls=8</td></tr>
+          <tr><td><span class="chip chip-write">add_hold_note (write)</span></td><td><strong>collections-agent</strong> <span class="muted">v0.1.0</span></td><td>order-to-cash<br><span class="muted">@Platform-all-the-things/platform-foundation</span></td><td><span class="badge badge-ok">active</span></td><td><span class="chip">collections-dunning</span> <span class="chip">hold-desk-credit</span> <span class="chip">hold-desk-pricing</span></td><td>humanDecides=true, maxCalls=6</td></tr><tr><td><span class="chip chip-write">add_hold_note (write)</span></td><td><strong>hold-desk-agent</strong> <span class="muted">v0.1.0</span></td><td>platform-foundation<br><span class="muted">@Platform-all-the-things/platform-foundation</span></td><td><span class="badge badge-ok">active</span></td><td><span class="chip">collections-dunning</span> <span class="chip">hold-desk-credit</span> <span class="chip">hold-desk-pricing</span></td><td>humanDecides=true, maxCalls=8</td></tr>
         </tbody>
       </table>
     </div>
@@ -240,7 +240,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td><strong>hold-desk-agent</strong><div class="muted small">v0.1.0</div><div class="small desc">Recommends release, keep_hold or escalate for a held order. A person decides.</div></td><td><span class="badge badge-ok">active</span></td><td>platform-foundation<div class="muted small">@Platform-all-the-things/platform-foundation</div></td><td>credit, pricing</td><td><span class="mono">default</span></td><td><span class="mono">hold-desk-credit</span> <span class="muted small">(0.x &rarr; 0.1.0)</span><br><span class="mono">hold-desk-pricing</span> <span class="muted small">(0.x &rarr; 0.1.0)</span></td><td><span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">get_order</span> <span class="chip">list_customer_invoices</span> <span class="chip chip-write">add_hold_note (write)</span></td><td class="small">humanDecides: <strong>true</strong><br>maxToolCallsPerRun: <strong>8</strong><br>writeTools: <span class="chip chip-write">add_hold_note (write)</span></td><td><span class="muted">none</span></td></tr>
+          <tr><td><strong>collections-agent</strong><div class="muted small">v0.1.0</div><div class="small desc">Reviews overdue invoices and payment history to propose one dunning step (reminder, call, payment-plan, stop-ship). A collections lead decides.</div></td><td><span class="badge badge-ok">active</span></td><td>order-to-cash<div class="muted small">@Platform-all-the-things/platform-foundation</div></td><td>collections</td><td><span class="mono">default</span></td><td><span class="mono">collections-dunning</span> <span class="muted small">(0.x &rarr; 0.1.0)</span></td><td><span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">list_customer_invoices</span> <span class="chip chip-write">add_hold_note (write)</span></td><td class="small">humanDecides: <strong>true</strong><br>maxToolCallsPerRun: <strong>6</strong><br>writeTools: <span class="chip chip-write">add_hold_note (write)</span></td><td><span class="muted">none</span></td></tr><tr><td><strong>hold-desk-agent</strong><div class="muted small">v0.1.0</div><div class="small desc">Recommends release, keep_hold or escalate for a held order. A person decides.</div></td><td><span class="badge badge-ok">active</span></td><td>platform-foundation<div class="muted small">@Platform-all-the-things/platform-foundation</div></td><td>credit, pricing</td><td><span class="mono">default</span></td><td><span class="mono">hold-desk-credit</span> <span class="muted small">(0.x &rarr; 0.1.0)</span><br><span class="mono">hold-desk-pricing</span> <span class="muted small">(0.x &rarr; 0.1.0)</span></td><td><span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">get_order</span> <span class="chip">list_customer_invoices</span> <span class="chip chip-write">add_hold_note (write)</span></td><td class="small">humanDecides: <strong>true</strong><br>maxToolCallsPerRun: <strong>8</strong><br>writeTools: <span class="chip chip-write">add_hold_note (write)</span></td><td><span class="muted">none</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -265,7 +265,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td><strong>hold-desk-credit</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for credit and recommend release, keep hold, or escalate. Never releases.</div></td><td>credit</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">list_open_holds</span> <span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">list_customer_invoices</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>3</td><td>8</td><td>true</td><td>5</td></tr><tr><td><strong>hold-desk-pricing</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for pricing (discount above policy) and recommend release, keep hold, or escalate. Never releases.</div></td><td>pricing</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">get_hold</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>2</td><td>5</td><td>true</td><td>3</td></tr>
+          <tr><td><strong>collections-dunning</strong><div class="muted small">v0.1.0</div><div class="small desc">Review a customer&#x27;s overdue invoices and payment history and propose one dunning step (reminder, call, payment-plan, stop-ship). A collections lead decides; never sends or changes ERP records beyond add_hold_note.</div></td><td>collections</td><td><span class="badge badge-ok">enabled</span></td><td>order-to-cash</td><td><span class="mono">default</span></td><td><span class="chip">list_open_holds</span> <span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">list_customer_invoices</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>3</td><td>6</td><td>true</td><td>6</td></tr><tr><td><strong>hold-desk-credit</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for credit and recommend release, keep hold, or escalate. Never releases.</div></td><td>credit</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">list_open_holds</span> <span class="chip">get_hold</span> <span class="chip">get_customer_credit</span> <span class="chip">list_customer_invoices</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>3</td><td>8</td><td>true</td><td>5</td></tr><tr><td><strong>hold-desk-pricing</strong><div class="muted small">v0.1.0</div><div class="small desc">Review an order held for pricing (discount above policy) and recommend release, keep hold, or escalate. Never releases.</div></td><td>pricing</td><td><span class="badge badge-ok">enabled</span></td><td>platform-foundation</td><td><span class="mono">default</span></td><td><span class="chip">get_hold</span> <span class="chip">get_order</span> <span class="chip chip-write">add_hold_note (write)</span></td><td>2</td><td>5</td><td>true</td><td>3</td></tr>
         </tbody>
       </table>
     </div>
@@ -284,7 +284,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr><td><span class="mono"><strong>add_hold_note</strong></span></td><td><span class="badge badge-write">WRITE</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_customer_credit</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_hold</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_order</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_customer_invoices</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_open_holds</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit</td><td><span class="muted">none</span></td></tr>
+          <tr><td><span class="mono"><strong>add_hold_note</strong></span></td><td><span class="badge badge-write">WRITE</span></td><td>collections-dunning, hold-desk-credit, hold-desk-pricing</td><td>collections-agent, hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_customer_credit</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>collections-dunning, hold-desk-credit</td><td>collections-agent, hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_hold</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>collections-dunning, hold-desk-credit, hold-desk-pricing</td><td>collections-agent, hold-desk-agent</td></tr><tr><td><span class="mono"><strong>get_order</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>hold-desk-credit, hold-desk-pricing</td><td>hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_customer_invoices</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>collections-dunning, hold-desk-credit</td><td>collections-agent, hold-desk-agent</td></tr><tr><td><span class="mono"><strong>list_open_holds</strong></span></td><td><span class="badge badge-read">READ-ONLY</span></td><td>collections-dunning, hold-desk-credit</td><td><span class="muted">none</span></td></tr>
         </tbody>
       </table>
     </div>

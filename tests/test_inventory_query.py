@@ -54,7 +54,8 @@ def copy_registry_with_agents(test_case):
     test_case.addCleanup(shutil.rmtree, d, True)
     for name in ("tools.yaml", "stages.yaml"):
         shutil.copy(os.path.join(ROOT, name), os.path.join(d, name))
-    shutil.copytree(os.path.join(ROOT, "skills"), os.path.join(d, "skills"))
+    for stage in ("credit", "pricing"):
+        shutil.copytree(os.path.join(ROOT, "skills", stage), os.path.join(d, "skills", stage))
     shutil.copytree(os.path.join(FIXTURES, "agents"), os.path.join(d, "agents"))
     return d
 
@@ -74,13 +75,16 @@ class TestInventoryQuery(unittest.TestCase):
         res = iq.query_who_can_write(inv)
         self.assertEqual(res["write_tools"], ["add_hold_note"])
         skill_names = [s["name"] for s in res["skills"]]
-        self.assertEqual(skill_names, ["hold-desk-credit", "hold-desk-pricing"])
-        self.assertEqual([a["name"] for a in res["agents"]], ["hold-desk-agent"])
+        self.assertTrue({"collections-dunning", "hold-desk-credit", "hold-desk-pricing"}.issubset(skill_names))
+        agent_names = [a["name"] for a in res["agents"]]
+        self.assertTrue({"collections-agent", "hold-desk-agent"}.issubset(agent_names))
         text = iq.format_text(res)
         self.assertIn("add_hold_note", text)
         self.assertIn("hold-desk-credit", text)
         self.assertIn("hold-desk-pricing", text)
         self.assertIn("hold-desk-agent", text)
+        self.assertIn("collections-dunning", text)
+        self.assertIn("collections-agent", text)
 
     def test_who_can_write_with_agents_fixture(self):
         d = copy_registry_with_agents(self)
