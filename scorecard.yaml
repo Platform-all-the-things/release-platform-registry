@@ -1,0 +1,6 @@
+# Thresholds for the per-agent readiness scorecard (scripts/gen-scorecard.py).
+# An agent is "ready" only when every measure has data and passes.
+testsPass: 1.0                      # share of golden cases that must pass
+minDecisions: 20                    # decisions needed before an acceptance rate is shown
+minAcceptance: 0.7                  # share of decisions that agree with the agent's recommendation
+# maxCostPerRecommendationUsd: 0.05 # optional; uncomment to gate on cost

@@ -21,6 +21,8 @@ here is outside the inventory.
 | `scripts/validate.py` | Registry validator (skills, agents, schema, grants, stages, golden cases) |
 | `scripts/gen-kagent.py` | Generates `generated/kagent/*.yaml` from `agents/*/agent.yaml` (`--check` fails on drift) |
 | `scripts/gen-inventory-page.py` | Generates `inventory/index.html` (`--check` fails on drift) |
+| `scripts/gen-scorecard.py` | Generates the per-agent readiness scorecard `scorecard/index.html` and `scorecard.json` (`--check` fails on drift) |
+| `scorecard.yaml` | Thresholds for the scorecard (tests, minimum decisions, acceptance, optional cost limit) |
 
 The **credit** and **pricing** stages are live, and `hold-desk-agent` serves both. Inventory, compliance and
 shipping are listed and disabled; adding one means adding `skills/<stage>/` and flipping `enabled`.
@@ -74,6 +76,28 @@ To switch deploy to consume the generated file from this registry (without editi
 2. Run `release-hold-desk-deploy/scripts/validate_agents.py` against the pinned kagent 1.1.0 CRDs on the synced file.
 3. Keep `release-hold-desk-deploy/agents/` as generated output only so any drift against `release-platform-registry` fails CI.
 
+## Readiness scorecard
+
+`scorecard/index.html` answers "is this agent ready to trust?" for every agent in `agents/`, with four measures:
+
+| Measure | Source | Shown as |
+|---|---|---|
+| Owner | `agents/<name>/agent.yaml` (`owner.team` and `owner.contact`) | team and contact, or "missing" |
+| Golden tests | `scripts/run_evals.py --json results.json`, counted per skill the agent uses | passed / total |
+| Cost per recommendation | backend `/metrics`: `holddesk_model_cost_usd_total` / `holddesk_model_calls_total` | dollars, "no data" with no calls, "price not configured" when calls were made but no price is set |
+| Advice accepted | backend `/metrics`: `holddesk_agent_decisions_total` (release approved or keep_hold rejected counts as agreeing; expired decisions are never counted) | percentage, or "not enough decisions yet" below `minDecisions` |
+
+The verdict is `ready` (every measure present and passing), `not ready` (a present measure fails) or `unproven` (a measure has no data yet). Nothing is estimated: a missing input shows "no data". The committed page is built with no inputs, so it shows `unproven` until real data is fed in. Thresholds live in `scorecard.yaml`.
+
+```
+python3 scripts/gen-scorecard.py .                      # committed form: no inputs
+python3 scripts/run_evals.py http://127.0.0.1:8083 . --json /tmp/evals.json
+curl -s http://127.0.0.1:8083/metrics > /tmp/metrics.txt  # from a running Hold Desk backend
+python3 scripts/gen-scorecard.py . --evals /tmp/evals.json --metrics /tmp/metrics.txt --metrics-agent hold-desk-agent --out-dir /tmp/scorecard
+```
+
+The backend does not label metrics by agent, so `--metrics` needs `--metrics-agent` to say which agent they belong to. CI runs the golden evals with `--json` and uploads a scorecard with real test results as the `agent-scorecard` artifact; cost and acceptance stay "no data" there.
+
 ## Develop
 
 ```
@@ -82,4 +106,5 @@ python3 scripts/validate.py .
 python3 -m unittest discover -s tests
 python3 scripts/gen-kagent.py . --check
 python3 scripts/gen-inventory-page.py . --check
+python3 scripts/gen-scorecard.py . --check
 ```
