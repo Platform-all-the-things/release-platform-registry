@@ -35,9 +35,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("base"); ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--threshold", type=float, default=1.0); ap.add_argument("--groups", default="approver")
+    ap.add_argument("--json", help="also write the results list to this file (used by gen-scorecard.py)")
     a = ap.parse_args()
     results, rate, ok = run(a.base.rstrip("/"), a.root, a.threshold, a.groups)
     for r in results:
         print(("ok   " if r["pass"] else "FAIL ") + f"{r['skill']} {r['hold']} expected {r['expect']} got {r['got'] or r['error']}")
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as fh: json.dump(results, fh, indent=2)
     print(f"eval-gate: pass rate {rate:.2f} (threshold {a.threshold}) {'ok' if ok else 'FAIL'}")
     sys.exit(0 if ok else 1)
