@@ -52,6 +52,10 @@ class GeneratorTests(unittest.TestCase):
 
         self.assertEqual(by_kind["ModelConfig"]["metadata"]["name"], "hold-desk-model")
         self.assertEqual(by_kind["ModelConfig"]["spec"]["model"], "default")
+        self.assertEqual(
+            by_kind["RemoteMCPServer"]["spec"]["headersFrom"],
+            [{"name": "x-agent-name", "value": "hold-desk-agent"}],
+        )
 
         tmpl = by_kind["AgentTemplate"]
         self.assertEqual(tmpl["metadata"]["name"], "hold-desk-agent")

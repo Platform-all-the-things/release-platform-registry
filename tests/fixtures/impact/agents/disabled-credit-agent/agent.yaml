@@ -1,0 +1,18 @@
+kind: Agent
+name: disabled-credit-agent
+version: 0.1.0
+owner: {team: credit-ops, contact: credit-owners}
+description: Disabled read-only credit review agent used to verify impact includes disabled agents.
+stage: credit
+enabled: false
+modelRoute: default
+skills:
+  - {name: hold-desk-credit, version: "0.x"}
+toolGrants:
+  - get_hold
+  - get_customer_credit
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 4
+  writeTools: []
+handoffTo: []
