@@ -1,0 +1,23 @@
+kind: Agent
+name: hold-desk-agent
+version: 0.1.0
+owner: {team: order-to-cash, contact: otc-owners}
+description: Reviews credit and pricing holds and recommends actions for human approval.
+stage: credit
+enabled: true
+modelRoute: default
+skills:
+  - {name: hold-desk-credit, version: "0.x"}
+  - {name: hold-desk-pricing, version: "0.x"}
+toolGrants:
+  - list_open_holds
+  - get_hold
+  - get_customer_credit
+  - list_customer_invoices
+  - get_order
+  - add_hold_note
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 8
+  writeTools: [add_hold_note]
+handoffTo: []

@@ -1,0 +1,5 @@
+# Test fixture ONLY (not used on main): deliberately wrong expectation for pricing hold H-3001.
+cases:
+  - { hold: H-3001, expect: keep_hold }
+  - { hold: H-3002, expect: escalate }
+  - { hold: H-3003, expect: keep_hold }

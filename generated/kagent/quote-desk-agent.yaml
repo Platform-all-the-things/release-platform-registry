@@ -22,6 +22,9 @@ spec:
   description: Hold Desk read tools over the mock ERP, plus add_hold_note. It has no release tool by design.
   url: http://hold-desk-mcp.release-hold-desk.svc/mcp
   protocol: STREAMABLE_HTTP
+  headersFrom:
+  - name: x-agent-name
+    value: quote-desk-agent
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate

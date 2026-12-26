@@ -1,0 +1,32 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: collections-dunning
+  version: 0.1.0
+  owner: order-to-cash
+spec:
+  stage: collections
+  description: Review a customer's overdue invoices and payment history and propose one dunning step (reminder, call, payment-plan, stop-ship). A collections lead decides; never sends or changes ERP records beyond add_hold_note.
+  prompt: prompt.md
+  # ToolGrant: reuses the credit skill's read tools plus note-only write (no get_order, no release tool).
+  tools:
+    - list_open_holds
+    - get_hold
+    - get_customer_credit
+    - list_customer_invoices
+    - add_hold_note
+  # Facts read before proposing a dunning step. Every tool here must be in `tools`.
+  context:
+    - { id: hold, tool: get_hold, args: { holdId: "$holdId" } }
+    - { id: customer, tool: get_customer_credit, args: { customerId: "$hold.customerId" } }
+    - { id: invoices, tool: list_customer_invoices, args: { customerId: "$hold.customerId" } }
+  model:
+    route: default          # ModelRoute name resolved by LiteLLM; no vendor model ids in skills
+    temperature: 0
+  output:
+    contract: collections-dunning-proposal/v1
+    recommendation: [release, keep_hold, escalate]
+    dunningStep: [reminder, call, payment-plan, stop-ship]
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 6
