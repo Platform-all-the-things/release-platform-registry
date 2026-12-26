@@ -1,0 +1,27 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: PricingPolicy
+metadata:
+  name: pricing-rules
+  version: 0.1.0
+  owner: platform-foundation
+spec:
+  description: >-
+    Test fixture only (not live on main): tightens managerSignoffBandPct from 5 to 2
+    to prove one policy change triggers and affects both hold-desk-agent and quote-desk-agent.
+  discountBands:
+    maxWithinLimitExcessPct: 0
+    managerSignoffBandPct: 2
+  customerTierLimits:
+    A: 12
+    B: 10
+    C: 6
+    D: 0
+  defaultDiscountLimitPct: 10
+  writePolicy:
+    maxWriteTool: add_hold_note
+    requireHoldForWrite: true
+  outcomes:
+    withinLimit: release
+    withinSignoffBand: escalate
+    aboveSignoffBand: keep_hold
+    missingData: escalate

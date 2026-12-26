@@ -1,0 +1,26 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: quote-desk-pricing
+  version: 0.1.0
+  owner: order-to-cash
+spec:
+  stage: quote
+  description: Price a customer quote from list price, customer tier, and the shared discount policy, flagging quotes needing sales manager sign-off. A sales manager decides. Never auto-approves; no write beyond add_hold_note, and none if a quote has no hold.
+  prompt: prompt.md
+  policy: policies/pricing-rules.yaml
+  tools:
+    - get_customer_credit
+    - get_order
+    - get_hold
+    - add_hold_note
+  context: []
+  model:
+    route: default
+    temperature: 0
+  output:
+    contract: quote-desk-recommendation/v1
+    recommendation: [release, keep_hold, escalate]
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 6
