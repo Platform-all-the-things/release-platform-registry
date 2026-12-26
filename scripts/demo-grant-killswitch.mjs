@@ -3,10 +3,12 @@
 // Runs release-erp-mock, release-hold-desk-mcp (with GRANT_REGISTRY_DIR pointing at a temporary git
 // checkout of the registry), and an in-process OTLP JSON trace collector.
 //
-// Proves three kill-switch levers take effect on the very next request while other skills keep working:
+// Proves four kill-switch levers take effect on the very next request against real backend
+// (hold-desk-credit, hold-desk-pricing) and kagent (hold-desk-agent) headers:
 //   1. Removing get_customer_credit from skills/credit/skill.yaml
 //   2. Setting enabled: false on stage credit in stages.yaml
-//   3. Setting enabled: false on agent hold-desk-agent in agents/hold-desk-agent/agent.yaml
+//   3. Removing get_customer_credit from agents/hold-desk-agent/agent.yaml toolGrants
+//   4. Setting enabled: false on agent hold-desk-agent in agents/hold-desk-agent/agent.yaml
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -132,11 +134,11 @@ async function main() {
   const mcpLogs = [];
 
   try {
-    // Copy registry + agent fixtures into a temporary git repo so the working tree stays clean.
+    // Copy the real registry (including Task A's agents/) into a temporary git repo so the working tree stays clean.
     cpSync(path.join(opts.registryDir, "tools.yaml"), path.join(tmpRepo, "tools.yaml"));
     cpSync(path.join(opts.registryDir, "stages.yaml"), path.join(tmpRepo, "stages.yaml"));
     cpSync(path.join(opts.registryDir, "skills"), path.join(tmpRepo, "skills"), { recursive: true });
-    cpSync(path.join(opts.registryDir, "tests", "fixtures", "impact", "agents"), path.join(tmpRepo, "agents"), { recursive: true });
+    cpSync(path.join(opts.registryDir, "agents"), path.join(tmpRepo, "agents"), { recursive: true });
 
     git(tmpRepo, ["init", "-q"]);
     git(tmpRepo, ["config", "user.name", "demo-operator"]);
@@ -176,7 +178,7 @@ async function main() {
     await waitHealth(erpUrl);
     await waitHealth(mcpUrl);
 
-    // Baseline checks
+    // Baseline checks (real backend headers + kagent header)
     const baseCredit = await mcpCall(mcpUrl, {
       tool: "get_customer_credit",
       args: { customerId: "C-1001" },
@@ -192,6 +194,23 @@ async function main() {
       correlationId: "demo-baseline-pricing",
     });
     assert.equal(basePricing.body.error, undefined, "baseline pricing call must succeed");
+
+    const baseKagent = await mcpCall(mcpUrl, {
+      tool: "get_customer_credit",
+      args: { customerId: "C-1001" },
+      agent: "hold-desk-agent",
+      correlationId: "demo-baseline-kagent",
+    });
+    assert.equal(baseKagent.body.error, undefined, "baseline kagent call must succeed");
+
+    const baseKagentNarrowed = await mcpCall(mcpUrl, {
+      tool: "list_open_holds",
+      args: { stage: "credit" },
+      agent: "hold-desk-agent",
+      correlationId: "demo-baseline-kagent-list-open-holds",
+    });
+    assert.equal(baseKagentNarrowed.body.error?.code, -32003);
+    assert.equal(baseKagentNarrowed.body.error?.data?.reason, "tool_not_granted_to_agent");
 
     const scenarios = [];
 
@@ -269,20 +288,36 @@ async function main() {
       unaffected_checks: ["hold-desk-pricing get_order(SO-5006): ALLOWED"],
     });
 
-    // Scenario 3: Re-enable credit stage, disable hold-desk-agent in agents/hold-desk-agent/agent.yaml
+    // Scenario 3: Restore skill + stage; narrow hold-desk-agent toolGrants (remove get_customer_credit).
+    writeFileSync(creditSkillPath, origCreditSkill);
     writeFileSync(stagesPath, origStages);
     const agentPath = path.join(tmpRepo, "agents", "hold-desk-agent", "agent.yaml");
     const origAgent = readFileSync(agentPath, "utf8");
-    writeFileSync(agentPath, origAgent.replace("enabled: true", "enabled: false"));
-    const c3 = commitChange(tmpRepo, "killswitch: disable hold-desk-agent");
-    const s3Deny = await mcpCall(mcpUrl, {
+    writeFileSync(agentPath, origAgent.replace("  - get_customer_credit\n", ""));
+    const c3 = commitChange(tmpRepo, "killswitch: remove get_customer_credit from hold-desk-agent toolGrants");
+    const s3BackendDeny = await mcpCall(mcpUrl, {
+      tool: "get_customer_credit",
+      args: { customerId: "C-1001" },
+      agent: "hold-desk-credit",
+      correlationId: "demo-ks-3-narrow-agent-backend",
+    });
+    assert.equal(s3BackendDeny.body.error?.code, -32003);
+    assert.equal(s3BackendDeny.body.error?.data?.reason, "tool_not_granted_to_agent");
+    const s3KagentDeny = await mcpCall(mcpUrl, {
+      tool: "get_customer_credit",
+      args: { customerId: "C-1001" },
+      agent: "hold-desk-agent",
+      correlationId: "demo-ks-3-narrow-agent-kagent",
+    });
+    assert.equal(s3KagentDeny.body.error?.code, -32003);
+    assert.equal(s3KagentDeny.body.error?.data?.reason, "tool_not_granted_to_agent");
+    const s3CreditHold = await mcpCall(mcpUrl, {
       tool: "get_hold",
       args: { holdId: "H-2001" },
-      agent: "hold-desk-agent",
-      correlationId: "demo-ks-3-disable-agent",
+      agent: "hold-desk-credit",
+      correlationId: "demo-ks-3-credit-hold-ok",
     });
-    assert.equal(s3Deny.body.error?.code, -32003);
-    assert.equal(s3Deny.body.error?.data?.reason, "agent_disabled");
+    assert.equal(s3CreditHold.body.error, undefined);
     const s3Pricing = await mcpCall(mcpUrl, {
       tool: "get_order",
       args: { orderId: "SO-5006" },
@@ -291,15 +326,64 @@ async function main() {
     });
     assert.equal(s3Pricing.body.error, undefined);
     scenarios.push({
-      scenario: "3. Set enabled: false on hold-desk-agent in agents/hold-desk-agent/agent.yaml",
+      scenario: "3. Remove get_customer_credit from hold-desk-agent toolGrants in agents/hold-desk-agent/agent.yaml",
       commit_sha: c3.sha,
       commit_applied_at: c3.appliedAt,
-      first_denied_at: s3Deny.at,
-      latency_ms: s3Deny.atMs - c3.appliedMs,
-      denied_correlation_id: "demo-ks-3-disable-agent",
-      denial_reason: s3Deny.body.error.data.reason,
-      denial_message: s3Deny.body.error.message,
-      unaffected_checks: ["hold-desk-pricing get_order(SO-5006): ALLOWED"],
+      first_denied_at: s3BackendDeny.at,
+      latency_ms: s3BackendDeny.atMs - c3.appliedMs,
+      denied_correlation_ids: [
+        "demo-ks-3-narrow-agent-backend",
+        "demo-ks-3-narrow-agent-kagent",
+      ],
+      denial_reason: s3BackendDeny.body.error.data.reason,
+      denial_message: s3BackendDeny.body.error.message,
+      unaffected_checks: [
+        "hold-desk-credit get_hold(H-2001): ALLOWED",
+        "hold-desk-pricing get_order(SO-5006): ALLOWED",
+      ],
+    });
+
+    // Scenario 4: Restore toolGrants, disable hold-desk-agent -> backend credit/pricing AND kagent headers denied.
+    writeFileSync(agentPath, origAgent.replace("enabled: true", "enabled: false"));
+    const c4 = commitChange(tmpRepo, "killswitch: disable hold-desk-agent");
+    const s4CreditDeny = await mcpCall(mcpUrl, {
+      tool: "get_hold",
+      args: { holdId: "H-2001" },
+      agent: "hold-desk-credit",
+      correlationId: "demo-ks-4-disable-agent-backend-credit",
+    });
+    assert.equal(s4CreditDeny.body.error?.code, -32003);
+    assert.equal(s4CreditDeny.body.error?.data?.reason, "agent_disabled");
+    const s4PricingDeny = await mcpCall(mcpUrl, {
+      tool: "get_order",
+      args: { orderId: "SO-5006" },
+      agent: "hold-desk-pricing",
+      correlationId: "demo-ks-4-disable-agent-backend-pricing",
+    });
+    assert.equal(s4PricingDeny.body.error?.code, -32003);
+    assert.equal(s4PricingDeny.body.error?.data?.reason, "agent_disabled");
+    const s4KagentDeny = await mcpCall(mcpUrl, {
+      tool: "get_hold",
+      args: { holdId: "H-2001" },
+      agent: "hold-desk-agent",
+      correlationId: "demo-ks-4-disable-agent-kagent",
+    });
+    assert.equal(s4KagentDeny.body.error?.code, -32003);
+    assert.equal(s4KagentDeny.body.error?.data?.reason, "agent_disabled");
+    scenarios.push({
+      scenario: "4. Set enabled: false on hold-desk-agent in agents/hold-desk-agent/agent.yaml",
+      commit_sha: c4.sha,
+      commit_applied_at: c4.appliedAt,
+      first_denied_at: s4CreditDeny.at,
+      latency_ms: s4CreditDeny.atMs - c4.appliedMs,
+      denied_correlation_ids: [
+        "demo-ks-4-disable-agent-backend-credit",
+        "demo-ks-4-disable-agent-backend-pricing",
+        "demo-ks-4-disable-agent-kagent",
+      ],
+      denial_reason: s4CreditDeny.body.error.data.reason,
+      denial_message: s4CreditDeny.body.error.message,
+      unaffected_checks: [],
     });
 
     // Gracefully stop MCP server so it flushes all OTel spans to the collector.
@@ -327,6 +411,8 @@ async function main() {
       baseline_checks: [
         "hold-desk-credit get_customer_credit(C-1001): ALLOWED",
         "hold-desk-pricing get_order(SO-5006): ALLOWED",
+        "hold-desk-agent get_customer_credit(C-1001): ALLOWED",
+        "hold-desk-agent list_open_holds(credit): DENIED (tool_not_granted_to_agent)",
       ],
       scenarios,
       audit_logs: auditLogs,

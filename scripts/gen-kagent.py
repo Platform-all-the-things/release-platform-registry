@@ -98,6 +98,12 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
             "description": "Hold Desk read tools over the mock ERP, plus add_hold_note. It has no release tool by design.",
             "url": f"http://hold-desk-mcp.{namespace}.svc/mcp",
             "protocol": "STREAMABLE_HTTP",
+            "headersFrom": [
+                {
+                    "name": "x-agent-name",
+                    "value": name,
+                }
+            ],
         },
     }
 

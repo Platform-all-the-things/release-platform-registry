@@ -75,10 +75,12 @@ class TestInventoryQuery(unittest.TestCase):
         self.assertEqual(res["write_tools"], ["add_hold_note"])
         skill_names = [s["name"] for s in res["skills"]]
         self.assertEqual(skill_names, ["hold-desk-credit", "hold-desk-pricing"])
+        self.assertEqual([a["name"] for a in res["agents"]], ["hold-desk-agent"])
         text = iq.format_text(res)
         self.assertIn("add_hold_note", text)
         self.assertIn("hold-desk-credit", text)
         self.assertIn("hold-desk-pricing", text)
+        self.assertIn("hold-desk-agent", text)
 
     def test_who_can_write_with_agents_fixture(self):
         d = copy_registry_with_agents(self)
