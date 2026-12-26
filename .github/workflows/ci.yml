@@ -36,12 +36,13 @@ jobs:
           tmp="$(mktemp -d)"
           snap="$(mktemp -d)"
           trap 'rm -rf "$tmp" "$snap"' EXIT
-          cp -r agents schemas skills stages.yaml tools.yaml generated inventory templates dashboards "$tmp/"
+          cp -r agents schemas skills stages.yaml tools.yaml generated inventory templates dashboards scorecard.yaml scorecard "$tmp/"
           python3 scripts/new-agent.py --root "$tmp" --name throwaway-ro-agent --stage credit --owner-team platform-foundation --contact @otc-owners --template read-only
           python3 scripts/new-agent.py --root "$tmp" --name throwaway-rw-agent --stage pricing --owner-team platform-foundation --contact @otc-owners --template read-write-note
           python3 scripts/validate.py "$tmp"
           python3 scripts/gen-kagent.py "$tmp" --check
           python3 scripts/gen-inventory-page.py "$tmp" --check
+          python3 scripts/gen-scorecard.py "$tmp" --check
           cp -r "$tmp/." "$snap/"
           python3 scripts/new-agent.py --root "$tmp" --name throwaway-ro-agent --stage credit --owner-team platform-foundation --contact @otc-owners --template read-only
           python3 scripts/new-agent.py --root "$tmp" --name throwaway-rw-agent --stage pricing --owner-team platform-foundation --contact @otc-owners --template read-write-note

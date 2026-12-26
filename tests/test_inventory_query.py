@@ -54,7 +54,8 @@ def copy_registry_with_agents(test_case):
     test_case.addCleanup(shutil.rmtree, d, True)
     for name in ("tools.yaml", "stages.yaml"):
         shutil.copy(os.path.join(ROOT, name), os.path.join(d, name))
-    shutil.copytree(os.path.join(ROOT, "skills"), os.path.join(d, "skills"))
+    for stage in ("credit", "pricing"):
+        shutil.copytree(os.path.join(ROOT, "skills", stage), os.path.join(d, "skills", stage))
     shutil.copytree(os.path.join(FIXTURES, "agents"), os.path.join(d, "agents"))
     return d
 
