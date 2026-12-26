@@ -1,0 +1,19 @@
+kind: Agent
+name: pricing-only-agent
+version: 0.1.0
+owner: {team: pricing-ops, contact: pricing-owners}
+description: Reviews pricing holds only.
+stage: pricing
+enabled: true
+modelRoute: default
+skills:
+  - {name: hold-desk-pricing, version: "0.x"}
+toolGrants:
+  - get_hold
+  - get_order
+  - add_hold_note
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 5
+  writeTools: [add_hold_note]
+handoffTo: []

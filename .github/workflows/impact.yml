@@ -1,0 +1,109 @@
+name: impact
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    container: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-erp-mock
+          path: erp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-mcp
+          path: mcp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-backend
+          path: backend
+          persist-credentials: false
+      - name: Tools
+        run: apk add --no-cache python3 py3-yaml curl git
+      - name: Unit tests (inventory query and impact runner)
+        run: python3 -m unittest discover -s tests -p "test_inventory*.py" -v
+      - name: Start the stack
+        run: |
+          (cd erp && PORT=8081 node src/server.mjs >/tmp/erp.log 2>&1 &)
+          (cd mcp && PORT=8082 ERP_URL=http://127.0.0.1:8081 node src/server.mjs >/tmp/mcp.log 2>&1 &)
+          (cd backend && PORT=8083 ERP_URL=http://127.0.0.1:8081 MCP_URL=http://127.0.0.1:8082 STAGES=credit,pricing node src/server.mjs >/tmp/backend.log 2>&1 &)
+          for p in 8081 8082 8083; do
+            for _ in $(seq 1 20); do
+              curl -fsS "http://127.0.0.1:$p/healthz" >/dev/null && break
+              sleep 1
+            done
+          done
+      - name: Run impact check for changed tool schemas
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            python3 scripts/run-impact-evals.py --root . --base "$BASE_SHA" --head HEAD --backend-url http://127.0.0.1:8083 --summary-file "$GITHUB_STEP_SUMMARY"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            python3 scripts/run-impact-evals.py --root . --base HEAD~1 --head HEAD --backend-url http://127.0.0.1:8083 --summary-file "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No base revision to diff against; skipping diff check."
+          fi
+      - name: Prove scoped impact run passes and failing fixture fails exact affected skill
+        run: |
+          cp -r . /tmp/impact-pos
+          cp tests/fixtures/impact/tools-changed-credit.yaml /tmp/impact-pos/tools.yaml
+          python3 scripts/run-impact-evals.py \
+            --root /tmp/impact-pos \
+            --old-tools tools.yaml \
+            --new-tools /tmp/impact-pos/tools.yaml \
+            --backend-url http://127.0.0.1:8083 \
+            --json > /tmp/impact-pos.json
+          python3 - <<'PY'
+          import json
+          with open("/tmp/impact-pos.json", encoding="utf-8") as fh:
+              r = json.load(fh)
+          assert r["ok"] is True, r
+          assert r["executed_skills"] == ["hold-desk-credit"], r["executed_skills"]
+          assert r["skipped_skills"] == ["hold-desk-pricing"], r["skipped_skills"]
+          assert r["passed"] == 5 and r["total"] == 5, (r["passed"], r["total"])
+          print("ok   positive scoped run executed only hold-desk-credit (5/5)")
+          PY
+
+          cp -r . /tmp/impact-neg
+          cp tests/fixtures/impact/tools-changed-credit.yaml /tmp/impact-neg/tools.yaml
+          cp tests/fixtures/impact/failing-credit-examples.yaml /tmp/impact-neg/skills/credit/examples.yaml
+          cp tests/fixtures/impact/failing-pricing-examples.yaml /tmp/impact-neg/skills/pricing/examples.yaml
+          if python3 scripts/run-impact-evals.py \
+            --root /tmp/impact-neg \
+            --old-tools tools.yaml \
+            --new-tools /tmp/impact-neg/tools.yaml \
+            --backend-url http://127.0.0.1:8083 \
+            --json > /tmp/impact-neg.json; then
+            echo "FAIL impact gate accepted a failing credit fixture"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          with open("/tmp/impact-neg.json", encoding="utf-8") as fh:
+              r = json.load(fh)
+          assert r["ok"] is False, r
+          assert r["executed_skills"] == ["hold-desk-credit"], r["executed_skills"]
+          assert r["failed_skills"] == ["hold-desk-credit"], r["failed_skills"]
+          assert r["skipped_skills"] == ["hold-desk-pricing"], r["skipped_skills"]
+          assert r["passed"] == 4 and r["total"] == 5, (r["passed"], r["total"])
+          print("ok   negative fixture failed exact affected skill (hold-desk-credit 4/5); hold-desk-pricing skipped")
+          PY
+      - name: Diagnostics on failure
+        if: failure()
+        run: tail -n 40 /tmp/erp.log /tmp/mcp.log /tmp/backend.log || true

@@ -1,0 +1,8 @@
+# Test fixture: simulates a schema change on get_customer_credit only.
+tools:
+  - { name: list_open_holds, writes: false }
+  - { name: get_hold, writes: false }
+  - { name: get_customer_credit, writes: false, schemaVersion: "1.1" }
+  - { name: list_customer_invoices, writes: false }
+  - { name: get_order, writes: false }
+  - { name: add_hold_note, writes: true }

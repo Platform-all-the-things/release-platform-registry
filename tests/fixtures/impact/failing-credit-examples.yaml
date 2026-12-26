@@ -1,0 +1,7 @@
+# Test fixture ONLY (not used on main): deliberately wrong expectation for credit hold H-2001.
+cases:
+  - { hold: H-2001, expect: keep_hold }
+  - { hold: H-2002, expect: keep_hold }
+  - { hold: H-2003, expect: release }
+  - { hold: H-2004, expect: keep_hold }
+  - { hold: H-2005, expect: release }
