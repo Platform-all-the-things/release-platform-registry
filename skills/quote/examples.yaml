@@ -1,0 +1,70 @@
+# Golden cases for quote-desk-pricing against the mock ERP customer/order/hold data.
+# When GET /v1/quotes is available on release-erp-mock, quotes are loaded from ERP;
+# these cases also serve as standalone fallback fixtures when running against release-erp-mock@main.
+cases:
+  - id: Q-4001
+    customerId: C-1003
+    listPrice: 50000
+    currency: USD
+    lines: 4
+    requestedDiscountPct: 10
+    status: draft
+    expect: release
+    expectManagerSignoff: false
+    expectNetPrice: 45000.0
+    expectWrite: false
+  - id: Q-4002
+    customerId: C-1001
+    listPrice: 40000
+    currency: USD
+    lines: 3
+    requestedDiscountPct: 14
+    status: draft
+    expect: escalate
+    expectManagerSignoff: true
+    expectNetPrice: 34400.0
+    expectWrite: false
+  - id: Q-4003
+    customerId: C-1002
+    listPrice: 30000
+    currency: USD
+    lines: 2
+    requestedDiscountPct: 15
+    status: draft
+    expect: keep_hold
+    expectManagerSignoff: true
+    expectNetPrice: 25500.0
+    expectWrite: false
+  - id: Q-4004
+    customerId: C-1004
+    listPrice: 20000
+    currency: USD
+    lines: 1
+    requestedDiscountPct: 3
+    status: draft
+    expect: escalate
+    expectManagerSignoff: true
+    expectNetPrice: 19400.0
+    expectWrite: false
+  - id: Q-4005
+    customerId: C-1001
+    orderId: SO-5007
+    holdId: H-3002
+    listPrice: 22000
+    currency: USD
+    lines: 3
+    requestedDiscountPct: 13
+    status: pending_signoff
+    expect: escalate
+    expectManagerSignoff: true
+    expectNetPrice: 19140.0
+    expectWrite: true
+  - id: Q-4006
+    customerId: C-1003
+    listPrice: 15000
+    currency: USD
+    lines: 1
+    status: draft
+    expect: escalate
+    expectManagerSignoff: true
+    expectWrite: false
