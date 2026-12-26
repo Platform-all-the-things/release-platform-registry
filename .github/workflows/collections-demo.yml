@@ -1,0 +1,33 @@
+name: collections-demo
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  collections-demo:
+    # Runs collections-agent deterministic stand-in against real release-erp-mock and release-hold-desk-mcp (no model, no secrets).
+    runs-on: ubuntu-latest
+    container: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-erp-mock
+          path: erp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-mcp
+          path: mcp
+          persist-credentials: false
+      - name: Run collections self-test
+        run: node scripts/demo-collections-agent.mjs --self-test
+      - name: Run collections live demo (real mock ERP + real MCP)
+        run: node scripts/demo-collections-agent.mjs --erp-dir erp --mcp-dir mcp

@@ -1,0 +1,24 @@
+# Agent-as-code declaration for the B1 collections agent.
+# Reuses credit-domain read tools and note-only write (add_hold_note). A collections lead decides.
+kind: Agent
+name: collections-agent
+version: 0.1.0
+owner:
+  team: order-to-cash
+  contact: "@Platform-all-the-things/platform-foundation"
+description: Reviews overdue invoices and payment history to propose one dunning step (reminder, call, payment-plan, stop-ship). A collections lead decides.
+enabled: true
+modelRoute: default
+skills:
+  - { name: collections-dunning, version: "0.x" }
+toolGrants:
+  - get_hold
+  - get_customer_credit
+  - list_customer_invoices
+  - add_hold_note
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 6
+  writeTools:
+    - add_hold_note
+handoffTo: []
