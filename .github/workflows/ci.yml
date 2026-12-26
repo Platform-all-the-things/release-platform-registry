@@ -30,11 +30,61 @@ jobs:
         run: python3 scripts/gen-inventory-page.py . --check
       - name: Check readiness scorecard for drift
         run: python3 scripts/gen-scorecard.py . --check
+      - name: Golden path scaffold check (paved road)
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          snap="$(mktemp -d)"
+          trap 'rm -rf "$tmp" "$snap"' EXIT
+          cp -r agents schemas skills stages.yaml tools.yaml generated inventory templates dashboards "$tmp/"
+          python3 scripts/new-agent.py --root "$tmp" --name throwaway-ro-agent --stage credit --owner-team platform-foundation --contact @otc-owners --template read-only
+          python3 scripts/new-agent.py --root "$tmp" --name throwaway-rw-agent --stage pricing --owner-team platform-foundation --contact @otc-owners --template read-write-note
+          python3 scripts/validate.py "$tmp"
+          python3 scripts/gen-kagent.py "$tmp" --check
+          python3 scripts/gen-inventory-page.py "$tmp" --check
+          cp -r "$tmp/." "$snap/"
+          python3 scripts/new-agent.py --root "$tmp" --name throwaway-ro-agent --stage credit --owner-team platform-foundation --contact @otc-owners --template read-only
+          python3 scripts/new-agent.py --root "$tmp" --name throwaway-rw-agent --stage pricing --owner-team platform-foundation --contact @otc-owners --template read-write-note
+          diff -ru "$snap" "$tmp"
+          python3 scripts/paved-road-timing.py "$tmp" --out "$tmp/paved-road-timing.json"
+          python3 - "$tmp/paved-road-timing.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert data["registryValid"] is True
+          for name in ("throwaway-ro-agent", "throwaway-rw-agent"):
+              a = data["agents"][name]
+              assert a["governed"] is True, a["governedChecks"]
+              assert a["stages"]["scaffolded"]["done"] is True
+              assert a["stages"]["validated"]["done"] is True
+              assert a["stages"]["tests_drafted"]["done"] is True
+              assert a["stages"]["tests_reviewed"]["done"] is False
+              assert a["stages"]["deployed"]["done"] is False
+          print("golden-path-timing: ok")
+          PY
       - name: Upload inventory page artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-inventory-page
           path: inventory/index.html
+          if-no-files-found: error
+      - name: Generate paved-road timing artifact
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGED_AT: ${{ github.event.pull_request.merged_at }}
+        run: |
+          python3 scripts/paved-road-timing.py . \
+            --out "$RUNNER_TEMP/paved-road-timing.json" \
+            --commit-sha "$COMMIT_SHA" \
+            --ref "$REF_NAME" \
+            --pr-number "$PR_NUMBER" \
+            --merged-at "$MERGED_AT"
+      - name: Upload paved-road timing artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paved-road-timing
+          path: ${{ runner.temp }}/paved-road-timing.json
           if-no-files-found: error
 
   evals:
