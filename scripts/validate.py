@@ -360,6 +360,9 @@ def validate_registry(root):
 
             # guardrails.writeTools
             guardrails = doc.get("guardrails") if isinstance(doc.get("guardrails"), dict) else {}
+            max_calls = guardrails.get("maxToolCallsPerRun")
+            if tool_grants and isinstance(max_calls, int) and not isinstance(max_calls, bool) and max_calls < 1:
+                errs.append(f"{where}: guardrails.maxToolCallsPerRun must be >= 1 when toolGrants is non-empty")
             write_tools = guardrails.get("writeTools") if isinstance(guardrails.get("writeTools"), list) else []
             write_tool_set = set()
             for wt in write_tools:
@@ -378,10 +381,17 @@ def validate_registry(root):
 
             loaded_agents.append((d, where, doc, is_dup, resolved_skills, degraded_reasons))
 
-    # Second pass: handoffTo targets must exist and not self-reference
+    # Second pass: handoffTo targets must exist, not self-reference, and at least one skill or handoffTo must exist
+    agent_enabled_by_name = {
+        doc.get("name"): (doc.get("enabled") is True)
+        for _, _, doc, is_dup, _, _ in loaded_agents
+        if isinstance(doc.get("name"), str) and doc.get("name") and not is_dup
+    }
     for d, where, doc, is_dup, resolved_skills, degraded_reasons in loaded_agents:
         name = doc.get("name")
         handoff_to = doc.get("handoffTo") if isinstance(doc.get("handoffTo"), list) else []
+        if not resolved_skills and not handoff_to:
+            errs.append(f"{where}: agent must declare at least one skill or at least one handoffTo target")
         for target in handoff_to:
             if not isinstance(target, str):
                 continue
@@ -389,6 +399,10 @@ def validate_registry(root):
                 errs.append(f"{where}: handoffTo target '{target}' cannot reference itself")
             elif target not in seen_agent_names:
                 errs.append(f"{where}: handoffTo target '{target}' does not exist")
+            elif doc.get("enabled") is True and agent_enabled_by_name.get(target) is False:
+                reason = f"disabled handoff target: {target}"
+                if reason not in degraded_reasons:
+                    degraded_reasons.append(reason)
 
         if isinstance(name, str) and name and not is_dup:
             if doc.get("enabled") is not True:

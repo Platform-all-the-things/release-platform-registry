@@ -43,6 +43,16 @@ def _format_stage_list(stages):
 
 
 def _build_system_prompt(agent, skills_info):
+    if not agent["skills"] and agent["handoffTo"]:
+        targets = ", ".join(agent["handoffTo"])
+        lines = [
+            f"You are the Order-to-Cash orchestrator ({agent['name']}).",
+            f"You have no ERP tools of your own. Plan enabled checks from the registry and hand off to: {targets}.",
+            "Report any disabled stage, skill, or agent as not checked with the reason.",
+            "Return one combined recommendation. The order clerk decides; never auto-approve or release a hold.",
+        ]
+        return _Literal("\n".join(lines) + "\n")
+
     stages = []
     for sref in agent["skills"]:
         sinfo = skills_info[sref["name"]]
@@ -68,6 +78,7 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
     prefix = _agent_prefix(name)
     model_name = f"{prefix}-model"
     harness_name = f"{prefix}-harness"
+    has_tools = bool(agent["toolGrants"])
 
     model_config = {
         "apiVersion": "api.kagent.dev/v1alpha3",
@@ -87,59 +98,51 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
         },
     }
 
-    remote_mcp = {
-        "apiVersion": "api.kagent.dev/v1alpha3",
-        "kind": "RemoteMCPServer",
-        "metadata": {
-            "name": "hold-desk-mcp",
-            "namespace": namespace,
-        },
-        "spec": {
-            "description": "Hold Desk read tools over the mock ERP, plus add_hold_note. It has no release tool by design.",
-            "url": f"http://hold-desk-mcp.{namespace}.svc/mcp",
-            "protocol": "STREAMABLE_HTTP",
-            "headersFrom": [
-                {
-                    "name": "x-agent-name",
-                    "value": name,
-                }
-            ],
+    template_metadata = {
+        "name": name,
+        "namespace": namespace,
+    }
+    if not has_tools and agent["handoffTo"]:
+        template_metadata["annotations"] = {
+            "platform-all-the-things.org/handoff-to": ",".join(agent["handoffTo"]),
+        }
+
+    template_spec = {
+        "description": agent["description"],
+        "modelConfig": {
+            "name": model_name,
         },
     }
+    if agent["skills"]:
+        template_spec["promptTemplate"] = {
+            "dataSources": [
+                {
+                    "name": "hold-desk-skills",
+                    "alias": "skills",
+                }
+            ],
+        }
+    template_spec["systemPrompt"] = _build_system_prompt(agent, skills_info)
+    if has_tools:
+        template_spec["tools"] = [
+            {
+                "mcp": {
+                    "server": {
+                        "kind": "RemoteMCPServer",
+                        "name": "hold-desk-mcp",
+                    },
+                    "tools": list(agent["toolGrants"]),
+                }
+            }
+        ]
+    else:
+        template_spec["tools"] = []
 
     agent_template = {
         "apiVersion": "api.kagent.dev/v1alpha3",
         "kind": "AgentTemplate",
-        "metadata": {
-            "name": name,
-            "namespace": namespace,
-        },
-        "spec": {
-            "description": agent["description"],
-            "modelConfig": {
-                "name": model_name,
-            },
-            "promptTemplate": {
-                "dataSources": [
-                    {
-                        "name": "hold-desk-skills",
-                        "alias": "skills",
-                    }
-                ],
-            },
-            "systemPrompt": _build_system_prompt(agent, skills_info),
-            "tools": [
-                {
-                    "mcp": {
-                        "server": {
-                            "kind": "RemoteMCPServer",
-                            "name": "hold-desk-mcp",
-                        },
-                        "tools": list(agent["toolGrants"]),
-                    }
-                }
-            ],
-        },
+        "metadata": template_metadata,
+        "spec": template_spec,
     }
 
     harness = {
@@ -179,6 +182,29 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
                     "name": name,
                 },
             },
+        },
+    }
+
+    if not has_tools:
+        return [model_config, agent_template, harness, agent_cr]
+
+    remote_mcp = {
+        "apiVersion": "api.kagent.dev/v1alpha3",
+        "kind": "RemoteMCPServer",
+        "metadata": {
+            "name": "hold-desk-mcp",
+            "namespace": namespace,
+        },
+        "spec": {
+            "description": "Hold Desk read tools over the mock ERP, plus add_hold_note. It has no release tool by design.",
+            "url": f"http://hold-desk-mcp.{namespace}.svc/mcp",
+            "protocol": "STREAMABLE_HTTP",
+            "headersFrom": [
+                {
+                    "name": "x-agent-name",
+                    "value": name,
+                }
+            ],
         },
     }
 
