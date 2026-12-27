@@ -68,10 +68,22 @@ function runSelfTest() {
   assert.equal(basePlan.notChecked.length, 1);
   assert.equal(basePlan.notChecked[0].stage, "inventory");
   assert.equal(basePlan.notChecked[0].status, "not_checked");
+  assert.equal(basePlan.notChecked[0].stageEnabled, false);
   assert.equal(basePlan.notChecked[0].reason, "stage disabled in stages.yaml (no skill or agent configured)");
   console.log("ok   self-test baseline plan: credit+pricing enabled, inventory not checked");
 
-  // 2. Disabling skills/pricing/skill.yaml removes pricing from the plan with no code change.
+  const creditRelease = evaluateCreditRule({
+    customer: { creditLimit: 250000, openExposure: 184000, riskTier: "B" },
+    order: { total: 22000 },
+    invoices: { items: [] },
+  });
+  const creditKeepHold = evaluateCreditRule({
+    customer: { creditLimit: 60000, openExposure: 59500, riskTier: "D" },
+    order: { total: 12000 },
+    invoices: { items: [{ id: "INV-1", status: "overdue", amount: 59500 }] },
+  });
+
+  // 2. Disabling skills/pricing/skill.yaml removes pricing from the plan and escalates (never release).
   const tmpSkill = copyRegistryForTest(ROOT);
   try {
     setSkillEnabled(tmpSkill, "pricing", false);
@@ -79,14 +91,30 @@ function runSelfTest() {
     assert.deepEqual(plan.steps.map((s) => s.stage), ["credit"]);
     const pricingSkipped = plan.notChecked.find((n) => n.stage === "pricing");
     assert.ok(pricingSkipped, "expected pricing in notChecked");
+    assert.equal(pricingSkipped.stageEnabled, true);
     assert.equal(pricingSkipped.reason, "skill disabled in skill.yaml");
-    assert.ok(plan.notChecked.some((n) => n.stage === "inventory"));
-    console.log("ok   self-test disabling pricing skill drops pricing from plan");
+    assert.ok(plan.notChecked.some((n) => n.stage === "inventory" && n.stageEnabled === false));
+
+    const comboEsc = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditRelease, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(comboEsc.recommendation, "escalate");
+    assert.equal(comboEsc.humanDecisionRequired, true);
+    assert.equal(comboEsc.autoApproved, false);
+    assert.ok(comboEsc.summary.includes("enabled stage(s) not checked: pricing"));
+
+    const comboHold = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditKeepHold, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(comboHold.recommendation, "keep_hold");
+    console.log("ok   self-test disabling pricing skill drops pricing and escalates (never release)");
   } finally {
     rmSync(tmpSkill, { recursive: true, force: true });
   }
 
-  // 3. Disabling pricing stage in stages.yaml removes pricing from the plan.
+  // 3. Intentionally disabling pricing stage in stages.yaml drops pricing without forcing escalation.
   const tmpStage = copyRegistryForTest(ROOT);
   try {
     replaceOnce(
@@ -97,8 +125,17 @@ function runSelfTest() {
     const plan = buildPlan(loadRegistry(tmpStage));
     assert.deepEqual(plan.steps.map((s) => s.stage), ["credit"]);
     const pricingSkipped = plan.notChecked.find((n) => n.stage === "pricing");
+    assert.equal(pricingSkipped.stageEnabled, false);
     assert.equal(pricingSkipped.reason, "stage disabled in stages.yaml");
-    console.log("ok   self-test disabling pricing stage drops pricing from plan");
+
+    const combo = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditRelease, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(combo.recommendation, "release");
+    assert.ok(combo.summary.includes("pricing: not checked"));
+    assert.ok(combo.summary.includes("inventory: not checked"));
+    console.log("ok   self-test disabling pricing stage drops pricing and allows release");
   } finally {
     rmSync(tmpStage, { recursive: true, force: true });
   }
@@ -110,8 +147,11 @@ function runSelfTest() {
     const plan = buildPlan(loadRegistry(tmpAgent));
     assert.equal(plan.steps.length, 0);
     assert.deepEqual(plan.notChecked.map((n) => n.stage), ["credit", "pricing", "inventory"]);
+    assert.equal(plan.notChecked[0].stageEnabled, true);
     assert.equal(plan.notChecked[0].reason, "agent disabled in agent.yaml");
+    assert.equal(plan.notChecked[1].stageEnabled, true);
     assert.equal(plan.notChecked[1].reason, "agent disabled in agent.yaml");
+    assert.equal(plan.notChecked[2].stageEnabled, false);
     const emptyCombined = combineRecommendations([], plan.notChecked);
     assert.equal(emptyCombined.recommendation, "escalate");
     assert.equal(emptyCombined.humanDecisionRequired, true);
@@ -121,7 +161,7 @@ function runSelfTest() {
     rmSync(tmpAgent, { recursive: true, force: true });
   }
 
-  // 5. Disabling one of two stage agents removes only that stage while the other still runs.
+  // 5. Disabling one of two stage agents removes only that stage and escalates (never release).
   const tmpSplit = copyRegistryForTest(ROOT);
   try {
     replaceOnce(
@@ -168,18 +208,60 @@ function runSelfTest() {
     assert.deepEqual(plan.steps.map((s) => `${s.stage}:${s.agent}`), ["credit:hold-desk-agent"]);
     const pricingSkipped = plan.notChecked.find((n) => n.stage === "pricing");
     assert.equal(pricingSkipped.agent, "pricing-stage-agent");
+    assert.equal(pricingSkipped.stageEnabled, true);
     assert.equal(pricingSkipped.reason, "agent disabled in agent.yaml");
-    console.log("ok   self-test disabling one of two stage agents drops only that stage");
+
+    const comboEsc = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditRelease, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(comboEsc.recommendation, "escalate");
+    assert.ok(comboEsc.summary.includes("enabled stage(s) not checked: pricing"));
+    console.log("ok   self-test disabling one of two stage agents drops only that stage and escalates");
   } finally {
     rmSync(tmpSplit, { recursive: true, force: true });
   }
 
-  // 6. Combined recommendation precedence rules (keep_hold > escalate > release) and human gate.
-  const creditRelease = evaluateCreditRule({
-    customer: { creditLimit: 250000, openExposure: 184000, riskTier: "B" },
-    order: { total: 22000 },
-    invoices: { items: [] },
-  });
+  // 6. Missing skill or missing allowed handoff agent for an enabled stage also escalates (never release).
+  const tmpMissingSkill = copyRegistryForTest(ROOT);
+  try {
+    rmSync(path.join(tmpMissingSkill, "skills", "pricing"), { recursive: true, force: true });
+    const plan = buildPlan(loadRegistry(tmpMissingSkill));
+    const pricingSkipped = plan.notChecked.find((n) => n.stage === "pricing");
+    assert.equal(pricingSkipped.stageEnabled, true);
+    assert.equal(pricingSkipped.reason, "no skill registered for stage");
+    const combo = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditRelease, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(combo.recommendation, "escalate");
+    console.log("ok   self-test missing skill for enabled stage escalates (never release)");
+  } finally {
+    rmSync(tmpMissingSkill, { recursive: true, force: true });
+  }
+
+  const tmpNoOwner = copyRegistryForTest(ROOT);
+  try {
+    replaceOnce(
+      path.join(tmpNoOwner, "agents", "hold-desk-agent", "agent.yaml"),
+      '  - { name: hold-desk-pricing, version: "0.x" }\n',
+      "",
+    );
+    const plan = buildPlan(loadRegistry(tmpNoOwner));
+    const pricingSkipped = plan.notChecked.find((n) => n.stage === "pricing");
+    assert.equal(pricingSkipped.stageEnabled, true);
+    assert.equal(pricingSkipped.reason, "no allowed handoff agent owns skill");
+    const combo = combineRecommendations(
+      [{ stage: "credit", agent: "hold-desk-agent", skill: "hold-desk-credit", ...creditRelease, toolCalls: 2 }],
+      plan.notChecked,
+    );
+    assert.equal(combo.recommendation, "escalate");
+    console.log("ok   self-test missing handoff agent for enabled stage escalates (never release)");
+  } finally {
+    rmSync(tmpNoOwner, { recursive: true, force: true });
+  }
+
+  // 7. Combined recommendation precedence rules (keep_hold > escalate > release) and human gate with intentionally disabled inventory.
   const pricingOk = evaluatePricingRule({ order: { discountPct: 8, discountLimitPct: 10 }, policy: baseReg.pricingPolicy });
   const pricingEsc = evaluatePricingRule({ order: { discountPct: 13, discountLimitPct: 10 }, policy: baseReg.pricingPolicy });
   const pricingHold = evaluatePricingRule({ order: { discountPct: 25, discountLimitPct: 10 }, policy: baseReg.pricingPolicy });
@@ -305,6 +387,32 @@ async function runLiveDemo({ erpDir, mcpDir, orderId, forceSkillFallback }) {
     });
     await waitForHealth(mcpUrl);
 
+    // Baseline release case: SO-5006 passes credit and pricing; intentionally disabled inventory is only reported as not checked.
+    const cleanRun = await orchestrateOrder({
+      registryDir: tempRegDir,
+      orderId: "SO-5006",
+      holdIdsByStage: {},
+      mcpUrl,
+      mcpDir,
+      forceSkillFallback,
+      correlationId: "o2c-demo-SO-5006-01",
+    });
+    const mode = cleanRun.checkedStages[0].callerIdentityMode;
+    if (!forceSkillFallback) {
+      assert.equal(mode, "agent", "expected native agent caller identity mode against merged MCP main");
+    }
+    assert.deepEqual(cleanRun.checkedStages.map((s) => `${s.stage}:${s.recommendation}`), ["credit:release", "pricing:release"]);
+    assert.equal(cleanRun.notChecked.length, 1);
+    assert.equal(cleanRun.notChecked[0].stage, "inventory");
+    assert.equal(cleanRun.notChecked[0].stageEnabled, false);
+    assert.equal(cleanRun.recommendation, "release");
+    assert.equal(cleanRun.humanDecisionRequired, true);
+    assert.equal(cleanRun.autoApproved, false);
+    console.log(
+      `ok   live baseline SO-5006 [${mode}] corr=${cleanRun.correlationId} ` +
+      `recommendation=${cleanRun.recommendation} notChecked=inventory (stageEnabled=false)`,
+    );
+
     const holdIdsByStage = orderId === "SO-5007" ? { pricing: "H-3002" } : {};
 
     // Run 1: baseline order through credit + pricing; inventory disabled and reported as not checked.
@@ -320,6 +428,7 @@ async function runLiveDemo({ erpDir, mcpDir, orderId, forceSkillFallback }) {
     assert.equal(run1.checkedStages.length, 2);
     assert.equal(run1.notChecked.length, 1);
     assert.equal(run1.notChecked[0].stage, "inventory");
+    assert.equal(run1.notChecked[0].stageEnabled, false);
     assert.equal(run1.humanDecisionRequired, true);
     assert.equal(run1.autoApproved, false);
     assert.ok(run1.auditTrail.every((e) => e.correlationId === run1.correlationId));
@@ -332,14 +441,13 @@ async function runLiveDemo({ erpDir, mcpDir, orderId, forceSkillFallback }) {
       assert.equal(holdAfter.status, "open", "hold must remain open (order clerk decides)");
       assert.ok(holdAfter.notes.some((n) => n.text.includes(run1.correlationId)), "audit correlation id missing from note");
     }
-    const mode = run1.checkedStages[0].callerIdentityMode;
     console.log(
       `ok   live baseline ${orderId} [${mode}] corr=${run1.correlationId} ` +
       `recommendation=${run1.recommendation} checked=${run1.checkedStages.map((s) => `${s.stage}:${s.recommendation}`).join(",")} ` +
       `notChecked=${run1.notChecked.map((n) => n.stage).join(",")} auditEvents=${run1.auditTrail.length}`,
     );
 
-    // Run 2: disable pricing skill -> pricing drops out of plan with zero code change.
+    // Run 2: disable pricing skill while pricing remains enabled in stages.yaml -> pricing drops out and combined result escalates (never release).
     setSkillEnabled(tempRegDir, "pricing", false);
     const run2 = await orchestrateOrder({
       registryDir: tempRegDir,
@@ -352,10 +460,13 @@ async function runLiveDemo({ erpDir, mcpDir, orderId, forceSkillFallback }) {
     });
     assert.deepEqual(run2.checkedStages.map((s) => s.stage), ["credit"]);
     assert.deepEqual(run2.notChecked.map((n) => n.stage), ["pricing", "inventory"]);
+    assert.equal(run2.notChecked[0].stageEnabled, true);
     assert.equal(run2.notChecked[0].reason, "skill disabled in skill.yaml");
+    assert.equal(run2.notChecked[1].stageEnabled, false);
     assert.ok(run2.auditTrail.every((e) => e.correlationId === run2.correlationId));
     if (orderId === "SO-5007") {
-      assert.equal(run2.recommendation, "release");
+      assert.equal(run2.checkedStages[0].recommendation, "release");
+      assert.equal(run2.recommendation, "escalate");
     }
     console.log(
       `ok   live skill-disabled ${orderId} corr=${run2.correlationId} ` +
@@ -376,6 +487,9 @@ async function runLiveDemo({ erpDir, mcpDir, orderId, forceSkillFallback }) {
     });
     assert.equal(run3.checkedStages.length, 0);
     assert.deepEqual(run3.notChecked.map((n) => n.stage), ["credit", "pricing", "inventory"]);
+    assert.equal(run3.notChecked[0].stageEnabled, true);
+    assert.equal(run3.notChecked[1].stageEnabled, true);
+    assert.equal(run3.notChecked[2].stageEnabled, false);
     assert.equal(run3.auditTrail.filter((e) => e.event === "mcp.tool_call").length, 0);
     assert.equal(run3.recommendation, "escalate");
     assert.equal(run3.humanDecisionRequired, true);

@@ -473,6 +473,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: registry.stages.get(stageName)?.enabled === true,
         agent: null,
         skill: null,
         reason: `orchestrator agent ${orchestratorName} is disabled`,
@@ -487,6 +488,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: false,
         agent: null,
         skill: null,
         reason: "stage not declared in stages.yaml",
@@ -498,6 +500,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: false,
         agent: null,
         skill: stage.skill || null,
         reason: stage.skill
@@ -520,6 +523,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: true,
         agent: null,
         skill: stage.skill || null,
         reason: "no skill registered for stage",
@@ -531,6 +535,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: true,
         agent: null,
         skill: skill.name,
         reason: "skill disabled in skill.yaml",
@@ -549,6 +554,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: true,
         agent: null,
         skill: skill.name,
         reason: "no allowed handoff agent owns skill",
@@ -567,6 +573,7 @@ export function buildPlan(
       notChecked.push({
         stage: stageName,
         status: "not_checked",
+        stageEnabled: true,
         agent: candidates[0].name,
         skill: skill.name,
         reason: "agent disabled in agent.yaml",
@@ -678,6 +685,7 @@ export function evaluatePricingRule({ order, policy }) {
 }
 
 export function combineRecommendations(checkedStages, notChecked) {
+  const uncheckedEnabled = notChecked.filter((n) => n.stageEnabled === true);
   let recommendation = "escalate";
   if (checkedStages.length > 0) {
     recommendation = "release";
@@ -685,6 +693,9 @@ export function combineRecommendations(checkedStages, notChecked) {
       if ((REC_PRIORITY[s.recommendation] ?? 1) > (REC_PRIORITY[recommendation] ?? 0)) {
         recommendation = s.recommendation;
       }
+    }
+    if (uncheckedEnabled.length > 0 && recommendation === "release") {
+      recommendation = "escalate";
     }
   }
 
@@ -695,9 +706,14 @@ export function combineRecommendations(checkedStages, notChecked) {
   for (const n of notChecked) {
     parts.push(`${n.stage}: not checked (${n.reason})`);
   }
-  const summary = checkedStages.length === 0
-    ? `No stages could be checked; failing closed to escalate. ${parts.join("; ")}. Order clerk decides.`
-    : `Combined recommendation: ${recommendation}. ${parts.join("; ")}. Order clerk decides.`;
+  let summary;
+  if (checkedStages.length === 0) {
+    summary = `No stages could be checked; failing closed to escalate. ${parts.join("; ")}. Order clerk decides.`;
+  } else if (uncheckedEnabled.length > 0) {
+    summary = `Combined recommendation: ${recommendation} (enabled stage(s) not checked: ${uncheckedEnabled.map((n) => n.stage).join(", ")}). ${parts.join("; ")}. Order clerk decides.`;
+  } else {
+    summary = `Combined recommendation: ${recommendation}. ${parts.join("; ")}. Order clerk decides.`;
+  }
 
   return {
     recommendation,
