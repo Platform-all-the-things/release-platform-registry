@@ -71,14 +71,14 @@ Templates: `read-only` (read tools from `tools.yaml` only) or `read-write-note` 
 - `agents/<name>/agent.yaml` and `agents/<name>/.paved-road.json` (`startedAt` stamp)
 - `skills/<name>/{skill.yaml,prompt.md,examples.yaml}` (`prompt.md` with `TODO:` sections; 3 draft stub cases covering happy, missing data, and over-limit/refusal marked `status: draft`)
 - `dashboards/agent-<name>.json` (runs, acceptance rate, tool calls, errors, latency, cost using real backend/Tempo metrics)
-- Regenerated `generated/kagent/<name>.yaml` and `inventory/index.html`
+- Regenerated `generated/kagent/<name>.yaml`, `inventory/index.html`, `scorecard/index.html`, and `scorecard/scorecard.json`
 - Generated PR body listing files, governed checklist, and `time-to-governed` stamps
 
 **What you must still fill in:**
 - Replace `TODO:` rules in `skills/<name>/prompt.md` with stage-specific decision criteria.
 - Replace stub hold IDs in `skills/<name>/examples.yaml` with seeded mock ERP holds and change `status: draft` to `status: reviewed`.
 
-**From PR to running agent:** CI runs `validate.py`, unit tests, kagent/inventory drift checks, the golden-path scaffold check, and publishes `paved-road-timing.json` (`startedAt`, `firstGreenCiAt`, `mergedAt`, and stage flags `scaffolded`, `validated`, `tests_drafted`, `tests_reviewed`, `deployed`). After review and merge, `release-hold-desk-deploy` syncs `generated/kagent/<name>.yaml` and observability loads `dashboards/agent-<name>.json`.
+**From PR to running agent:** CI runs `validate.py`, unit tests, kagent/inventory/scorecard drift checks, the golden-path scaffold check, and publishes `paved-road-timing.json` (`startedAt`, `firstGreenCiAt`, `mergedAt`, and stage flags `scaffolded`, `validated`, `tests_drafted`, `tests_reviewed`, `deployed`). After review and merge, `release-hold-desk-deploy` syncs `generated/kagent/<name>.yaml` and observability loads `dashboards/agent-<name>.json`.
 
 Running the command twice with identical arguments is idempotent and changes nothing. Reusing an existing agent name with different arguments (or an un-scaffolded agent name) fails closed.
 

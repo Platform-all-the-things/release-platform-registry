@@ -6,7 +6,7 @@ Generates:
   - agents/<name>/.paved-road.json (startedAt stamp + scaffold metadata)
   - skills/<name>/skill.yaml, prompt.md (with TODO sections), examples.yaml (3 draft cases)
   - dashboards/<uid>.json (Grafana dashboard rendered from templates/agent-dashboard.json)
-  - regenerated generated/kagent/<name>.yaml and inventory/index.html
+  - regenerated generated/kagent/<name>.yaml, inventory/index.html, scorecard/index.html, and scorecard/scorecard.json
 
 Usage:
   python3 scripts/new-agent.py --name <kebab> --stage <stage> --owner-team <team> \\
@@ -382,7 +382,7 @@ def render_pr_body(*, name, stage, owner_team, owner_contact, template, files_ad
         f"- [x] Tool grants checked against `tools.yaml` and template `{template}`",
         f"- [x] Draft golden test cases added (`skills/{name}/examples.yaml`, `status: draft`)",
         f"- [x] Per-agent Grafana dashboard generated (`{dashboard_rel}`)",
-        f"- [x] Regenerated `generated/kagent/{name}.yaml` and `inventory/index.html`",
+        f"- [x] Regenerated `generated/kagent/{name}.yaml`, `inventory/index.html`, `scorecard/index.html`, and `scorecard/scorecard.json`",
         f"- [ ] TODO: Complete prompt rules in `skills/{name}/prompt.md`",
         f"- [ ] TODO: Replace stub holds in `skills/{name}/examples.yaml` and mark `status: reviewed`",
         "",
@@ -436,6 +436,8 @@ def _copy_for_dry_run(src_root, dst_root):
         "inventory",
         "templates",
         "dashboards",
+        "scorecard.yaml",
+        "scorecard",
     ]:
         src = os.path.join(src_root, item)
         dst = os.path.join(dst_root, item)
@@ -517,6 +519,8 @@ def scaffold_agent(
     dashboard_rel = os.path.join("dashboards", f"{uid}.json")
     kagent_rel = os.path.join("generated", "kagent", f"{name}.yaml")
     inventory_rel = os.path.join("inventory", "index.html")
+    scorecard_html_rel = os.path.join("scorecard", "index.html")
+    scorecard_json_rel = os.path.join("scorecard", "scorecard.json")
     template_path = os.path.join(root, DASHBOARD_TEMPLATE_REL)
     if not os.path.isfile(template_path):
         # Fall back to the template alongside this script when running against a temp root
@@ -574,9 +578,14 @@ def scaffold_agent(
         ),
     }
 
-    all_paths = [p.replace(os.sep, "/") for p in list(planned_files.keys()) + [kagent_rel, inventory_rel]]
+    all_paths = [
+        p.replace(os.sep, "/")
+        for p in list(planned_files.keys())
+        + [kagent_rel, inventory_rel, scorecard_html_rel, scorecard_json_rel]
+    ]
     gen_kagent = _load_sibling_script("gen_kagent", "gen-kagent.py")
     gen_inventory = _load_sibling_script("gen_inventory_page", "gen-inventory-page.py")
+    gen_scorecard = _load_sibling_script("gen_scorecard", "gen-scorecard.py")
 
     def _apply(target_root):
         changed = []
@@ -601,6 +610,28 @@ def scaffold_agent(
                 raise ScaffoldError("gen-inventory-page.py failed")
             changed.append(inventory_rel.replace(os.sep, "/"))
 
+        if gen_scorecard.main([target_root, "--check"]) != 0:
+            before_scorecard = {}
+            for sc_rel in (scorecard_html_rel, scorecard_json_rel):
+                sc_full = os.path.join(target_root, sc_rel)
+                if os.path.isfile(sc_full):
+                    with open(sc_full, encoding="utf-8") as fh:
+                        before_scorecard[sc_rel] = fh.read()
+                else:
+                    before_scorecard[sc_rel] = None
+            rc = gen_scorecard.main([target_root])
+            if rc != 0:
+                raise ScaffoldError("gen-scorecard.py failed")
+            for sc_rel in (scorecard_html_rel, scorecard_json_rel):
+                sc_full = os.path.join(target_root, sc_rel)
+                if os.path.isfile(sc_full):
+                    with open(sc_full, encoding="utf-8") as fh:
+                        after = fh.read()
+                else:
+                    after = None
+                if before_scorecard[sc_rel] != after:
+                    changed.append(sc_rel.replace(os.sep, "/"))
+
         # Final drift and validation verification
         final_res = validate.validate_registry(target_root)
         if final_res["errors"]:
@@ -609,6 +640,8 @@ def scaffold_agent(
             raise ScaffoldError("gen-kagent.py --check failed after generation")
         if gen_inventory.main([target_root, "--check"]) != 0:
             raise ScaffoldError("gen-inventory-page.py --check failed after generation")
+        if gen_scorecard.main([target_root, "--check"]) != 0:
+            raise ScaffoldError("gen-scorecard.py --check failed after generation")
         return changed, final_res["warnings"]
 
     if dry_run:
