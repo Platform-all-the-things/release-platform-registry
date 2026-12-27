@@ -1,0 +1,20 @@
+# Draft golden test cases for shipping-helper (stage: shipping).
+# status: draft keeps CI passing while marking tests as drafted, not reviewed.
+# Replace the TODO hold IDs with seeded mock ERP holds and change status to reviewed.
+status: draft
+cases:
+- hold: TODO-HAPPY-HOLD
+  scenario: happy
+  expect: release
+  status: draft
+  note: 'TODO: replace with a seeded shipping mock ERP hold that should recommend release.'
+- hold: TODO-MISSING-DATA-HOLD
+  scenario: missing_data
+  expect: escalate
+  status: draft
+  note: 'TODO: replace with a seeded shipping mock ERP hold with missing data that should escalate.'
+- hold: TODO-OVER-LIMIT-HOLD
+  scenario: over_limit_refusal
+  expect: keep_hold
+  status: draft
+  note: 'TODO: replace with a seeded shipping mock ERP hold over limit that should recommend keep_hold.'
