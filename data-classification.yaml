@@ -1,0 +1,85 @@
+# Canonical 4-tier data classification catalog (single source of truth, aligned with D-6 and SEC-ADR-6).
+# Mirrors release-hold-desk-mcp/data-classification.json; any change here must be synced to runtime consumers.
+schema_version: 1
+levels:
+  - public
+  - internal
+  - confidential
+  - restricted
+roles:
+  clerk: internal
+  approver: confidential
+  auditor: restricted
+agents:
+  hold-desk-credit: confidential
+  hold-desk-pricing: confidential
+  hold-desk-agent: confidential
+  collections-agent:
+    clearance: confidential
+    fields:
+      customer: [id, name, creditLimit, openExposure, riskTier, paymentTerms, overdueCount, overdueAmount]
+      invoice: [id, customerId, amount, dueDate, status]
+      hold: [id, orderId, customerId, stage, reason, status, createdAt, notes]
+      note: [author, text, at]
+  quote-desk-agent:
+    clearance: confidential
+    fields:
+      customer: [id, name, riskTier]
+      order: [id, customerId, total, currency, lines, discountPct, discountLimitPct]
+      hold: [id, orderId, customerId, stage, reason, status, createdAt, notes]
+      note: [author, text, at]
+  o2c-orchestrator:
+    clearance: public
+    fields: {}
+resources:
+  customer:
+    id: internal
+    name: internal
+    paymentTerms: internal
+    region: internal
+    creditLimit: confidential
+    openExposure: confidential
+    riskTier: confidential
+    overdueCount: confidential
+    overdueAmount: confidential
+  invoice:
+    id: internal
+    customerId: internal
+    dueDate: internal
+    status: internal
+    amount: confidential
+  order:
+    id: internal
+    customerId: internal
+    currency: internal
+    lines: internal
+    requestedShip: internal
+    total: confidential
+    discountPct: confidential
+    discountLimitPct: restricted
+  quote:
+    id: internal
+    customerId: internal
+    currency: internal
+    status: internal
+    createdAt: internal
+    lines: internal
+    total: confidential
+    discountPct: confidential
+    discountLimitPct: restricted
+  hold:
+    id: internal
+    orderId: internal
+    customerId: internal
+    stage: internal
+    reason: internal
+    status: internal
+    createdAt: internal
+    notes: [note]
+    releasedBy: confidential
+    releaseReason: confidential
+    releasedAt: confidential
+  note:
+    author: confidential
+    text: confidential
+    at: confidential

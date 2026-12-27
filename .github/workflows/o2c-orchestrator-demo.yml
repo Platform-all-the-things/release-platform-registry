@@ -20,11 +20,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Platform-all-the-things/release-erp-mock
+          ref: eb6a4c96754c6e1fc9d75628aff9b5f6ebccf7ff
           path: erp
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Platform-all-the-things/release-hold-desk-mcp
+          ref: 6207d74e29382002a96d7ec3bdce7fe05c6a555f
           path: mcp
           persist-credentials: false
       - name: Run o2c-orchestrator self-test

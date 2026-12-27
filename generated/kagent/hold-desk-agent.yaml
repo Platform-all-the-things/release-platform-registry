@@ -8,8 +8,8 @@ metadata:
 spec:
   provider: OpenAI
   model: default
-  apiKeySecret: litellm-master-key
-  apiKeySecretKey: master-key
+  apiKeySecret: litellm-hold-desk-virtual-key
+  apiKeySecretKey: api-key
   openAI:
     baseUrl: http://litellm.release-hold-desk.svc/v1
 ---
@@ -72,7 +72,7 @@ spec:
       name: kagent-workers
       namespace: tooling-agents
     snapshotPolicy:
-      location: s3://ate-snapshots/hold-desk/
+      location: s3://hold-desk-snapshots-placeholder/hold-desk/
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent

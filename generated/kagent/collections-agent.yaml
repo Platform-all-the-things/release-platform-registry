@@ -8,15 +8,15 @@ metadata:
 spec:
   provider: OpenAI
   model: default
-  apiKeySecret: litellm-master-key
-  apiKeySecretKey: master-key
+  apiKeySecret: litellm-collections-virtual-key
+  apiKeySecretKey: api-key
   openAI:
     baseUrl: http://litellm.release-hold-desk.svc/v1
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: RemoteMCPServer
 metadata:
-  name: hold-desk-mcp
+  name: collections-mcp
   namespace: release-hold-desk
 spec:
   description: Hold Desk read tools over the mock ERP, plus add_hold_note. It has no release tool by design.
@@ -49,7 +49,7 @@ spec:
   - mcp:
       server:
         kind: RemoteMCPServer
-        name: hold-desk-mcp
+        name: collections-mcp
       tools:
       - get_hold
       - get_customer_credit
@@ -68,7 +68,7 @@ spec:
       name: kagent-workers
       namespace: tooling-agents
     snapshotPolicy:
-      location: s3://ate-snapshots/collections/
+      location: s3://hold-desk-snapshots-placeholder/collections/
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
