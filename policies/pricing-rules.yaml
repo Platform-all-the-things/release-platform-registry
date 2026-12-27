@@ -1,0 +1,27 @@
+apiVersion: registry.platform-all-the-things/v1
+kind: PricingPolicy
+metadata:
+  name: pricing-rules
+  version: 0.1.0
+  owner: platform-foundation
+spec:
+  description: >-
+    Single source of truth for order-to-cash discount and quote pricing rules,
+    shared by hold-desk-pricing (hold-desk-agent) and quote-desk-pricing (quote-desk-agent).
+  discountBands:
+    maxWithinLimitExcessPct: 0
+    managerSignoffBandPct: 5
+  customerTierLimits:
+    A: 12
+    B: 10
+    C: 6
+    D: 0
+  defaultDiscountLimitPct: 10
+  writePolicy:
+    maxWriteTool: add_hold_note
+    requireHoldForWrite: true
+  outcomes:
+    withinLimit: release
+    withinSignoffBand: escalate
+    aboveSignoffBand: keep_hold
+    missingData: escalate

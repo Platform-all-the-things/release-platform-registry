@@ -8,6 +8,7 @@ spec:
   stage: pricing
   description: Review an order held for pricing (discount above policy) and recommend release, keep hold, or escalate. Never releases.
   prompt: prompt.md
+  policy: policies/pricing-rules.yaml
   tools:
     - get_hold
     - get_order

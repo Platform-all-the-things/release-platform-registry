@@ -1,0 +1,87 @@
+name: shared-policy-evals
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  shared-pricing-evals:
+    runs-on: ubuntu-latest
+    container: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-erp-mock
+          path: erp
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Platform-all-the-things/release-hold-desk-mcp
+          path: mcp
+          persist-credentials: false
+      - name: Tools
+        run: apk add --no-cache python3 py3-yaml curl git
+      - name: Start ERP mock and MCP servers
+        run: |
+          (cd erp && PORT=8081 node src/server.mjs >/tmp/erp.log 2>&1 &)
+          (cd mcp && PORT=8082 ERP_URL=http://127.0.0.1:8081 node src/server.mjs >/tmp/mcp.log 2>&1 &)
+          for p in 8081 8082; do
+            for _ in $(seq 1 20); do
+              curl -fsS "http://127.0.0.1:$p/healthz" >/dev/null && break
+              sleep 1
+            done
+          done
+      - name: Live shared pricing policy passes both agents
+        run: |
+          python3 scripts/run_shared_pricing_evals.py \
+            --root . \
+            --mcp-url http://127.0.0.1:8082 \
+            --erp-url http://127.0.0.1:8081 \
+            --write-notes
+      - name: Proof that a shared policy change runs and fails both agents (fixture)
+        run: |
+          cp -r . /tmp/policy-change-proof
+          rm -rf /tmp/policy-change-proof/.git /tmp/policy-change-proof/erp /tmp/policy-change-proof/mcp
+          git -C /tmp/policy-change-proof init -q
+          git -C /tmp/policy-change-proof config user.name ci
+          git -C /tmp/policy-change-proof config user.email ci@example.invalid
+          git -C /tmp/policy-change-proof add .
+          git -C /tmp/policy-change-proof commit -q -m "baseline"
+          cp tests/fixtures/shared-pricing/tightened-pricing-rules.yaml /tmp/policy-change-proof/policies/pricing-rules.yaml
+          git -C /tmp/policy-change-proof add policies/pricing-rules.yaml
+          git -C /tmp/policy-change-proof commit -q -m "tighten managerSignoffBandPct to 2"
+          if python3 scripts/run_shared_pricing_evals.py \
+            --root /tmp/policy-change-proof \
+            --detect-git-diff \
+            --base-ref HEAD~1 \
+            --head-ref HEAD \
+            --mcp-url http://127.0.0.1:8082 \
+            --erp-url http://127.0.0.1:8081 \
+            --json > /tmp/fixture-out.json; then
+            echo "FAIL: tightened policy fixture unexpectedly passed"
+            cat /tmp/fixture-out.json
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          with open("/tmp/fixture-out.json", encoding="utf-8") as fh:
+              data = json.load(fh)
+          assert data["changedPolicies"] == ["policies/pricing-rules.yaml"], data
+          assert data["affectedAgents"] == ["hold-desk-agent", "quote-desk-agent"], data
+          assert data["bySkill"]["hold-desk-pricing"]["failed"] == ["H-3002"], data
+          assert data["bySkill"]["quote-desk-pricing"]["failed"] == ["Q-4002", "Q-4004", "Q-4005"], data
+          print("ok: shared policy fixture ran and failed both agents on the exact affected cases")
+          PY
+      - name: Run local Node demo end-to-end (rule-based stand-in, zero model)
+        run: node scripts/demo-quote-desk.mjs --erp-dir erp --mcp-dir mcp
+      - name: Diagnostics on failure
+        if: failure()
+        run: tail -n 40 /tmp/erp.log /tmp/mcp.log || true

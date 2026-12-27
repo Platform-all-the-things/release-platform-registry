@@ -1,0 +1,24 @@
+# Agent-as-code declaration for the B5 quote desk agent.
+# Shares policies/pricing-rules.yaml with hold-desk-agent (hold-desk-pricing).
+kind: Agent
+name: quote-desk-agent
+version: 0.1.0
+owner:
+  team: order-to-cash
+  contact: "@Platform-all-the-things/platform-foundation"
+description: Prices customer quotes from list price, customer tier and shared discount policy, flagging quotes needing sales manager sign-off. A sales manager decides.
+enabled: true
+modelRoute: default
+skills:
+  - { name: quote-desk-pricing, version: "0.x" }
+toolGrants:
+  - get_customer_credit
+  - get_order
+  - get_hold
+  - add_hold_note
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 6
+  writeTools:
+    - add_hold_note
+handoffTo: []
