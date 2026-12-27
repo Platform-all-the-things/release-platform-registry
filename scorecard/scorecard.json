@@ -123,6 +123,37 @@
       "name": "quote-desk-agent",
       "verdict": "unproven",
       "version": "0.1.0"
+    },
+    {
+      "agentStatus": "degraded",
+      "measures": {
+        "acceptance": {
+          "decisions": null,
+          "rate": null,
+          "reason": "no data",
+          "status": "nodata"
+        },
+        "cost": {
+          "calls": null,
+          "perRecommendationUsd": null,
+          "reason": "no data",
+          "status": "nodata"
+        },
+        "owner": {
+          "contact": "@otc-owners",
+          "status": "pass",
+          "team": "order-to-cash"
+        },
+        "tests": {
+          "passed": null,
+          "rate": null,
+          "status": "nodata",
+          "total": null
+        }
+      },
+      "name": "shipping-helper",
+      "verdict": "unproven",
+      "version": "0.1.0"
     }
   ],
   "thresholds": {

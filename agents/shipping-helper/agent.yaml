@@ -1,0 +1,26 @@
+# Agent-as-code declaration for shipping-helper.
+# Scaffolded by scripts/new-agent.py. Human approval is required; never releases a hold.
+kind: Agent
+name: shipping-helper
+version: 0.1.0
+owner:
+  team: order-to-cash
+  contact: '@otc-owners'
+description: 'TODO: Describe what this agent reviews and recommends. A person decides.'
+stage: shipping
+enabled: true
+modelRoute: default
+skills:
+- name: shipping-helper
+  version: 0.x
+toolGrants:
+- list_open_holds
+- get_hold
+- get_customer_credit
+- list_customer_invoices
+- get_order
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 8
+  writeTools: []
+handoffTo: []

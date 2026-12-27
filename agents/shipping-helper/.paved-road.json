@@ -1,0 +1,30 @@
+{
+  "agent": "shipping-helper",
+  "dashboard": "dashboards/agent-shipping-helper.json",
+  "description": "TODO: Describe what this agent reviews and recommends. A person decides.",
+  "owner": {
+    "contact": "@otc-owners",
+    "team": "order-to-cash"
+  },
+  "scaffoldArgs": {
+    "agent": "shipping-helper",
+    "description": "TODO: Describe what this agent reviews and recommends. A person decides.",
+    "owner": {
+      "contact": "@otc-owners",
+      "team": "order-to-cash"
+    },
+    "stage": "shipping",
+    "template": "read-only",
+    "tools": [
+      "list_open_holds",
+      "get_hold",
+      "get_customer_credit",
+      "list_customer_invoices",
+      "get_order"
+    ]
+  },
+  "schemaVersion": 1,
+  "stage": "shipping",
+  "startedAt": "2026-12-27T14:21:11Z",
+  "template": "read-only"
+}

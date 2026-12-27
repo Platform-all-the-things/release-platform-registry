@@ -1,0 +1,42 @@
+# Skill declaration scaffolded by scripts/new-agent.py.
+apiVersion: registry.platform-all-the-things/v1
+kind: Skill
+metadata:
+  name: shipping-helper
+  version: 0.1.0
+  owner: order-to-cash
+spec:
+  stage: shipping
+  description: 'TODO: Describe what this agent reviews and recommends. A person decides.'
+  prompt: prompt.md
+  tools:
+  - list_open_holds
+  - get_hold
+  - get_customer_credit
+  - list_customer_invoices
+  - get_order
+  context:
+  - id: hold
+    tool: get_hold
+    args:
+      holdId: $holdId
+  - id: order
+    tool: get_order
+    args:
+      orderId: $hold.orderId
+  - id: customer
+    tool: get_customer_credit
+    args:
+      customerId: $hold.customerId
+  model:
+    route: default
+    temperature: 0
+  output:
+    contract: hold-desk-recommendation/v1
+    recommendation:
+    - release
+    - keep_hold
+    - escalate
+  guardrails:
+    humanApprovalRequired: true
+    maxToolCalls: 8
