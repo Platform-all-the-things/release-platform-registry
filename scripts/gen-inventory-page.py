@@ -122,12 +122,20 @@ def render_html(res):
             status_html += '<div class="muted small">' + _e("; ".join(a["degraded_reasons"])) + "</div>"
         owner_html = f'{_e(a["owner"]["team"])}<div class="muted small">{_e(a["owner"]["contact"])}</div>'
         skill_stages = sorted({sr["stage"] for sr in a["skills"] if sr.get("stage")})
-        stage_label = a["stage"] if a.get("stage") else (", ".join(skill_stages) if skill_stages else "-")
-        skills_html = "<br>".join(
-            f'<span class="mono">{_e(sr["name"])}</span> '
-            f'<span class="muted small">({_e(sr["range"])} &rarr; {_e(sr["version"])})</span>'
-            + ("" if sr["enabled"] else " " + _badge("disabled", "warn"))
-            for sr in a["skills"]
+        stage_label = (
+            a["stage"]
+            if a.get("stage")
+            else (", ".join(skill_stages) if skill_stages else ("orchestrator" if a["handoffTo"] else "-"))
+        )
+        skills_html = (
+            "<br>".join(
+                f'<span class="mono">{_e(sr["name"])}</span> '
+                f'<span class="muted small">({_e(sr["range"])} &rarr; {_e(sr["version"])})</span>'
+                + ("" if sr["enabled"] else " " + _badge("disabled", "warn"))
+                for sr in a["skills"]
+            )
+            if a["skills"]
+            else '<span class="muted">none</span>'
         )
         gr = a["guardrails"]
         guard_html = (

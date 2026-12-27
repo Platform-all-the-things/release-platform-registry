@@ -1,0 +1,20 @@
+# Agent-as-code declaration for the B8 order-to-cash orchestrator.
+# Has no tools of its own; plans from the registry and hands off to enabled stage agents.
+# Gives the order clerk one combined recommendation. The clerk decides; nothing is auto-approved.
+kind: Agent
+name: o2c-orchestrator
+version: 0.1.0
+owner:
+  team: order-to-cash
+  contact: "@Platform-all-the-things/platform-foundation"
+description: Takes a new order through enabled credit, pricing and inventory checks by handing off to stage agents and returns one combined recommendation. The order clerk decides.
+enabled: true
+modelRoute: default
+skills: []
+toolGrants: []
+guardrails:
+  humanDecides: true
+  maxToolCallsPerRun: 0
+  writeTools: []
+handoffTo:
+  - hold-desk-agent
