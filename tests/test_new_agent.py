@@ -28,6 +28,7 @@ def _load_script(name, filename):
 new_agent = _load_script("new_agent", "new-agent.py")
 gen_kagent = _load_script("gen_kagent", "gen-kagent.py")
 gen_inventory = _load_script("gen_inventory_page", "gen-inventory-page.py")
+gen_scorecard = _load_script("gen_scorecard", "gen-scorecard.py")
 paved_timing = _load_script("paved_road_timing", "paved-road-timing.py")
 
 VERIFIED_METRICS = {
@@ -68,6 +69,8 @@ class NewAgentTests(unittest.TestCase):
             "inventory",
             "templates",
             "dashboards",
+            "scorecard.yaml",
+            "scorecard",
         ]:
             src = os.path.join(ROOT, item)
             dst = os.path.join(d, item)
@@ -123,6 +126,11 @@ class NewAgentTests(unittest.TestCase):
         self.assertEqual(validate.validate(d), [])
         self.assertEqual(gen_kagent.main([d, "--check"]), 0)
         self.assertEqual(gen_inventory.main([d, "--check"]), 0)
+        self.assertEqual(gen_scorecard.main([d, "--check"]), 0)
+        for sc_rel in ("scorecard/index.html", "scorecard/scorecard.json"):
+            self.assertIn(sc_rel, res["files"])
+            self.assertIn(sc_rel, res["changed"])
+            self.assertIn(sc_rel, res["pr_body"])
 
         agent = validate.load(os.path.join(d, "agents", "credit-watch-agent", "agent.yaml"))
         self.assertEqual(agent["kind"], "Agent")
@@ -177,6 +185,7 @@ class NewAgentTests(unittest.TestCase):
         self.assertEqual(validate.validate(d), [])
         self.assertEqual(gen_kagent.main([d, "--check"]), 0)
         self.assertEqual(gen_inventory.main([d, "--check"]), 0)
+        self.assertEqual(gen_scorecard.main([d, "--check"]), 0)
 
         agent = validate.load(os.path.join(d, "agents", "pricing-helper-agent", "agent.yaml"))
         self.assertIn("add_hold_note", agent["toolGrants"])
@@ -202,20 +211,31 @@ class NewAgentTests(unittest.TestCase):
         self.assertTrue(any("degraded" in w for w in res["warnings"]))
         self.assertEqual(gen_kagent.main([d, "--check"]), 0)
         self.assertEqual(gen_inventory.main([d, "--check"]), 0)
+        self.assertEqual(gen_scorecard.main([d, "--check"]), 0)
 
     def test_dry_run_leaves_repo_untouched(self):
+        import io
+        from contextlib import redirect_stdout
+
         d = self.copy_repo()
         before = _snapshot(d)
-        rc = new_agent.main([
-            "--root", d,
-            "--name", "dry-run-agent",
-            "--stage", "credit",
-            "--owner-team", "otc",
-            "--contact", "@otc",
-            "--template", "read-only",
-            "--dry-run",
-        ])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = new_agent.main([
+                "--root", d,
+                "--name", "dry-run-agent",
+                "--stage", "credit",
+                "--owner-team", "otc",
+                "--contact", "@otc",
+                "--template", "read-only",
+                "--dry-run",
+            ])
         self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("plan scorecard/index.html", out)
+        self.assertIn("plan scorecard/scorecard.json", out)
+        self.assertIn("scorecard/index.html", out)
+        self.assertIn("scorecard/scorecard.json", out)
         self.assertEqual(before, _snapshot(d))
 
     def test_idempotent_rerun_changes_nothing(self):
@@ -452,6 +472,95 @@ class NewAgentTests(unittest.TestCase):
         pr_cmd = next(c for c in calls if c[:3] == ["gh", "pr", "create"])
         self.assertIn("--head", pr_cmd)
         self.assertIn("feat/agent-demo-agent", pr_cmd)
+
+    def test_scaffold_into_temp_copy_updates_scorecard_and_passes_checks(self):
+        d = self.copy_repo()
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(SCRIPTS, "new-agent.py"),
+                "--name", "alpha-scorecard-agent",
+                "--stage", "credit",
+                "--owner-team", "order-to-cash",
+                "--contact", "@otc-owners",
+                "--template", "read-only",
+                "--root", d,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("wrote scorecard/index.html", proc.stdout)
+        self.assertIn("wrote scorecard/scorecard.json", proc.stdout)
+
+        for cmd in (
+            [sys.executable, os.path.join(SCRIPTS, "validate.py"), d],
+            [sys.executable, os.path.join(SCRIPTS, "gen-scorecard.py"), d, "--check"],
+            [sys.executable, os.path.join(SCRIPTS, "gen-kagent.py"), d, "--check"],
+            [sys.executable, os.path.join(SCRIPTS, "gen-inventory-page.py"), d, "--check"],
+        ):
+            chk = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            self.assertEqual(chk.returncode, 0, f"{cmd} failed: {chk.stdout}{chk.stderr}")
+
+        with open(os.path.join(d, "scorecard", "scorecard.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        names = [a["name"] for a in data["agents"]]
+        self.assertIn("alpha-scorecard-agent", names)
+        self.assertIn("hold-desk-agent", names)
+        self.assertLess(names.index("alpha-scorecard-agent"), names.index("hold-desk-agent"))
+
+        alpha = next(a for a in data["agents"] if a["name"] == "alpha-scorecard-agent")
+        self.assertEqual(alpha["verdict"], "unproven")
+        self.assertEqual(
+            alpha["measures"]["owner"],
+            {"status": "pass", "team": "order-to-cash", "contact": "@otc-owners"},
+        )
+        self.assertEqual(alpha["measures"]["tests"]["status"], "nodata")
+        self.assertIsNone(alpha["measures"]["tests"]["passed"])
+        self.assertIsNone(alpha["measures"]["tests"]["total"])
+        self.assertIsNone(alpha["measures"]["tests"]["rate"])
+        self.assertEqual(alpha["measures"]["cost"]["status"], "nodata")
+        self.assertIsNone(alpha["measures"]["cost"]["perRecommendationUsd"])
+        self.assertIsNone(alpha["measures"]["cost"]["calls"])
+        self.assertEqual(alpha["measures"]["acceptance"]["status"], "nodata")
+        self.assertIsNone(alpha["measures"]["acceptance"]["rate"])
+        self.assertIsNone(alpha["measures"]["acceptance"]["decisions"])
+
+        self._edit(d, "scorecard/scorecard.json", '"unproven"', '"ready"')
+        self.assertEqual(gen_scorecard.main([d, "--check"]), 1)
+
+    def test_branch_and_pr_stages_scorecard_files(self):
+        d = self.copy_repo()
+        calls = []
+
+        def fake_run(cmd, cwd=None, capture_output=False, text=False, check=False):
+            calls.append(cmd)
+            if cmd[:3] == ["git", "rev-parse", "--abbrev-ref"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout="main\n", stderr="")
+            if cmd[:3] == ["git", "diff", "--cached"]:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+            if cmd[:3] == ["gh", "pr", "create"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout="https://github.com/org/repo/pull/100\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.object(new_agent.subprocess, "run", side_effect=fake_run):
+            rc = new_agent.main([
+                "--root", d,
+                "--name", "pr-scorecard-agent",
+                "--stage", "credit",
+                "--owner-team", "otc",
+                "--contact", "@otc",
+                "--template", "read-only",
+                "--branch",
+                "--pr",
+            ])
+        self.assertEqual(rc, 0)
+        add_cmd = next(c for c in calls if c[:2] == ["git", "add"])
+        self.assertIn("scorecard/index.html", add_cmd)
+        self.assertIn("scorecard/scorecard.json", add_cmd)
+        self.assertIn("generated/kagent/pr-scorecard-agent.yaml", add_cmd)
+        self.assertIn("inventory/index.html", add_cmd)
 
 
 if __name__ == "__main__":
