@@ -174,18 +174,20 @@ class NewAgentTests(unittest.TestCase):
             "- { name: add_hold_note, writes: true }",
             "- { name: add_hold_note, writes: true }\n  - { name: update_erp_flag, writes: true }",
         )
-        new_agent.scaffold_agent(
-            d,
-            name="pricing-helper-agent",
-            stage="pricing",
-            owner_team="pricing-ops",
-            contact="@pricing-owners",
-            template="read-write-note",
-        )
-        self.assertEqual(validate.validate(d), [])
-        self.assertEqual(gen_kagent.main([d, "--check"]), 0)
-        self.assertEqual(gen_inventory.main([d, "--check"]), 0)
-        self.assertEqual(gen_scorecard.main([d, "--check"]), 0)
+        from unittest import mock
+        with mock.patch.object(validate, "ALLOWED_WRITE_TOOLS", {"add_hold_note", "update_erp_flag"}):
+            new_agent.scaffold_agent(
+                d,
+                name="pricing-helper-agent",
+                stage="pricing",
+                owner_team="pricing-ops",
+                contact="@pricing-owners",
+                template="read-write-note",
+            )
+            self.assertEqual(validate.validate(d), [])
+            self.assertEqual(gen_kagent.main([d, "--check"]), 0)
+            self.assertEqual(gen_inventory.main([d, "--check"]), 0)
+            self.assertEqual(gen_scorecard.main([d, "--check"]), 0)
 
         agent = validate.load(os.path.join(d, "agents", "pricing-helper-agent", "agent.yaml"))
         self.assertIn("add_hold_note", agent["toolGrants"])

@@ -78,6 +78,7 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
     prefix = _agent_prefix(name)
     model_name = f"{prefix}-model"
     harness_name = f"{prefix}-harness"
+    mcp_name = f"{prefix}-mcp"
     has_tools = bool(agent["toolGrants"])
 
     model_config = {
@@ -90,8 +91,8 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
         "spec": {
             "provider": "OpenAI",
             "model": agent["modelRoute"],
-            "apiKeySecret": "litellm-master-key",
-            "apiKeySecretKey": "master-key",
+            "apiKeySecret": f"litellm-{prefix}-virtual-key",
+            "apiKeySecretKey": "api-key",
             "openAI": {
                 "baseUrl": f"http://litellm.{namespace}.svc/v1",
             },
@@ -129,7 +130,7 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
                 "mcp": {
                     "server": {
                         "kind": "RemoteMCPServer",
-                        "name": "hold-desk-mcp",
+                        "name": mcp_name,
                     },
                     "tools": list(agent["toolGrants"]),
                 }
@@ -160,7 +161,7 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
                     "namespace": "tooling-agents",
                 },
                 "snapshotPolicy": {
-                    "location": f"s3://ate-snapshots/{prefix}/",
+                    "location": f"s3://hold-desk-snapshots-placeholder/{prefix}/",
                 },
             },
         },
@@ -192,7 +193,7 @@ def build_manifests(agent, skills_info, namespace="release-hold-desk"):
         "apiVersion": "api.kagent.dev/v1alpha3",
         "kind": "RemoteMCPServer",
         "metadata": {
-            "name": "hold-desk-mcp",
+            "name": mcp_name,
             "namespace": namespace,
         },
         "spec": {

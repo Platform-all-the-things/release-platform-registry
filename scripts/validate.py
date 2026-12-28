@@ -7,9 +7,10 @@ import re
 import sys
 import yaml
 
-SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)\Z")
 RECS = {"release", "keep_hold", "escalate"}
 FORBIDDEN_TOOL = re.compile(r"release", re.I)
+ALLOWED_WRITE_TOOLS = {"add_hold_note"}
 VENDOR_MODEL = re.compile(r"(gpt|claude|gemini|llama)", re.I)
 
 
@@ -60,7 +61,7 @@ def validate_schema(instance, schema, path=""):
     if isinstance(instance, str):
         if "minLength" in schema and len(instance.strip()) < schema["minLength"]:
             errs.append(f"{label}: must be a non-empty string (minLength {schema['minLength']})")
-        if "pattern" in schema and not re.match(schema["pattern"], instance):
+        if "pattern" in schema and not re.fullmatch(schema["pattern"].removeprefix("^").removesuffix("$"), instance):
             errs.append(f"{label}: value {instance!r} does not match pattern {schema['pattern']!r}")
 
     if isinstance(instance, (int, float)) and not isinstance(instance, bool):
@@ -110,16 +111,16 @@ def version_matches(version_str, range_str):
     r = str(range_str).strip()
     if r == "*":
         return True
-    m = re.match(r"^(\d+)\.(?:x|\*)$", r)
+    m = re.match(r"^(\d+)\.(?:x|\*)\Z", r)
     if m:
         return major == int(m.group(1))
-    m = re.match(r"^(\d+)\.(\d+)\.(?:x|\*)$", r)
+    m = re.match(r"^(\d+)\.(\d+)\.(?:x|\*)\Z", r)
     if m:
         return major == int(m.group(1)) and minor == int(m.group(2))
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)$", r)
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)\Z", r)
     if m:
         return (major, minor, patch) == (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    m = re.match(r"^\^(\d+)\.(\d+)\.(\d+)$", r)
+    m = re.match(r"^\^(\d+)\.(\d+)\.(\d+)\Z", r)
     if m:
         rmaj, rmin, rpat = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if (major, minor, patch) < (rmaj, rmin, rpat):
@@ -129,7 +130,7 @@ def version_matches(version_str, range_str):
         if rmin > 0:
             return major == 0 and minor == rmin
         return (major, minor, patch) == (0, 0, rpat)
-    m = re.match(r"^~(\d+)\.(\d+)\.(\d+)$", r)
+    m = re.match(r"^~(\d+)\.(\d+)\.(\d+)\Z", r)
     if m:
         rmaj, rmin, rpat = int(m.group(1)), int(m.group(2)), int(m.group(3))
         return major == rmaj and minor == rmin and patch >= rpat
@@ -144,6 +145,8 @@ def validate_registry(root):
     for n in tools:
         if FORBIDDEN_TOOL.search(n):
             errs.append(f"tools.yaml: {n} looks like a release tool; agents must not release holds")
+    for n in sorted(catalogue_write_tools - ALLOWED_WRITE_TOOLS):
+        errs.append(f"tools.yaml: write tool {n} is not in ALLOWED_WRITE_TOOLS {sorted(ALLOWED_WRITE_TOOLS)}")
 
     stages = load(f"{root}/stages.yaml")["stages"]
     stages_by_name = {st["name"]: st for st in stages}
@@ -165,8 +168,13 @@ def validate_registry(root):
             errs.append(f"{where}: version must be x.y.z")
         if not m.get("owner"):
             errs.append(f"{where}: owner required")
-        prompt_path = f"{sd}/{d}/{sp.get('prompt', '')}"
-        if not os.path.isfile(prompt_path):
+        skill_root = os.path.realpath(f"{sd}/{d}")
+        prompt_rel = str(sp.get("prompt", ""))
+        prompt_path = os.path.realpath(os.path.join(skill_root, prompt_rel))
+        prompt_contained = bool(prompt_rel) and os.path.commonpath([skill_root, prompt_path]) == skill_root
+        if not prompt_contained:
+            errs.append(f"{where}: prompt path escapes skill directory: {prompt_rel!r}")
+        elif not os.path.isfile(prompt_path):
             errs.append(f"{where}: prompt file missing")
         for t in sp.get("tools", []):
             if t not in tools:
@@ -181,7 +189,7 @@ def validate_registry(root):
             if c.get("id") in seen:
                 errs.append(f"{where}: context id {c.get('id')} is repeated")
             for v in (c.get("args") or {}).values():
-                m2 = re.match(r"^\$([a-zA-Z]+)(?:\.([a-zA-Z]+))?$", str(v))
+                m2 = re.match(r"^\$([a-zA-Z]+)(?:\.([a-zA-Z]+))?\Z", str(v))
                 if not m2 or (m2.group(1) != "holdId" and m2.group(1) not in seen):
                     errs.append(f"{where}: context arg {v} refers to nothing available yet")
             seen.add(c.get("id"))
@@ -191,7 +199,7 @@ def validate_registry(root):
             errs.append(f"{where}: humanApprovalRequired must be true")
         if VENDOR_MODEL.search(str(sp.get("model", {}).get("route", ""))):
             errs.append(f"{where}: model.route must be a route name, not a vendor model id")
-        if os.path.isfile(prompt_path):
+        if prompt_contained and os.path.isfile(prompt_path):
             with open(prompt_path, encoding="utf-8") as fh:
                 text = fh.read()
             for used in re.findall(r"`([a-z_]+)`", text):
@@ -203,6 +211,8 @@ def validate_registry(root):
         sname = m.get("name")
         stage_name = sp.get("stage")
         stage_entry = stages_by_name.get(stage_name)
+        if stage_name and stage_entry is None:
+            warnings.append(f"{where}: stage {stage_name!r} is not registered in stages.yaml")
         skill_enabled = sp.get("enabled") is not False and (stage_entry is None or stage_entry.get("enabled") is not False)
         skills[sname] = (d, sp)
         skills_info[sname] = {

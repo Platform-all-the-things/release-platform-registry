@@ -3,11 +3,12 @@
 and compare it with the expected one. Exit 1 if the pass rate is below the threshold.
 Usage: run_evals.py <backend-url> [root] [--threshold 1.0] [--groups approver]
 The example holds come from the mock ERP seed data, so run it against the mock ERP only."""
-import argparse, json, os, sys, urllib.request, urllib.error
+import argparse, json, os, sys, urllib.parse, urllib.request, urllib.error
 import yaml
 
 def recommend(base, hold, groups):
-    req = urllib.request.Request(f"{base}/api/holds/{hold}/recommend?refresh=true", method="POST", headers={"x-forwarded-groups": groups})
+    hold_seg = urllib.parse.quote(str(hold), safe="")
+    req = urllib.request.Request(f"{base}/api/holds/{hold_seg}/recommend?refresh=true", method="POST", headers={"x-forwarded-groups": groups})
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- eval runner; the URL is the backend address given on the command line by the operator or CI, never request input
         with urllib.request.urlopen(req, timeout=120) as r:
